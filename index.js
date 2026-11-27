@@ -12,55 +12,67 @@ if (!token) {
 
 const TELEGRAM_API = `https://api.telegram.org/bot${token}`;
 
-/**
- * EarnKaro retailer IDs
- */
-function getRetailerId(url) {
-  const lower = url.toLowerCase();
-  if (lower.includes('amazon') || lower.includes('amzn.')) return 2543;
-  if (lower.includes('flipkart') || lower.includes('fkrt.')) return 2276;
-  if (lower.includes('myntra') || lower.includes('myntr.')) return 2468;
-  if (lower.includes('ajio') || lower.includes('ajiio.')) return 3178;
-  return 2543; // Default Amazon/General
-}
+// Cache of posted deal IDs to prevent duplicates
+const postedDealIds = new Set();
 
 /**
- * Generate EarnKaro link
+ * EarnKaro Affiliate Link Builder
  */
-export function makeAffiliateLink(targetUrl) {
-  const retailerId = getRetailerId(targetUrl);
+export function makeAffiliateLink(targetUrl, merchantId = null) {
+  const lower = (targetUrl || '').toLowerCase();
+  
+  if (lower.includes('flipkart.com') || lower.includes('dl.flipkart.com')) {
+    try {
+      const u = new URL(targetUrl);
+      u.searchParams.set('affid', 'rohanpouri');
+      u.searchParams.set('affExtParam2', earnkaroUserId);
+      return u.toString();
+    } catch {
+      const sep = targetUrl.includes('?') ? '&' : '?';
+      return `${targetUrl}${sep}affid=rohanpouri&affExtParam2=${earnkaroUserId}`;
+    }
+  }
+
+  let retailerId = merchantId || '2543';
+  if (lower.includes('amazon') || lower.includes('amzn.')) retailerId = '2543';
+  if (lower.includes('myntra') || lower.includes('myntr.')) retailerId = '2468';
+  if (lower.includes('ajio') || lower.includes('ajiio.')) retailerId = '3178';
+
   const encodedUrl = encodeURIComponent(targetUrl);
   return `https://trackingv3.linkredirect.in/visitretailer/${retailerId}?id=${earnkaroUserId}&url=${encodedUrl}`;
 }
 
 /**
- * Format deal message
+ * High-Converting SEO Optimized Telegram Caption with Hashtags
  */
 export function formatLootPost(deal) {
   const title = deal.title || "Special Loot Offer!";
-  const price = deal.price ? `₹${deal.price}` : "";
+  const startingPrice = deal.price ? `₹${deal.price}` : "";
   const originalPrice = deal.originalPrice ? `~₹${deal.originalPrice}~` : "";
   const discount = deal.discount ? `(${deal.discount} OFF)` : "";
   const store = deal.store ? `🛍️ *Store:* ${deal.store}\n` : "";
+  const profitText = deal.profit ? `⚡ *Verified Top Deal:* ${deal.profit}\n` : "";
   const affiliateUrl = deal.affiliateUrl;
 
   let priceSection = "";
-  if (price) {
-    priceSection = `💰 *Deal Price:* ${price} ${originalPrice} ${discount}\n`;
+  if (startingPrice) {
+    priceSection = `💰 *Starting At:* ${startingPrice} ${originalPrice} ${discount}\n`;
   }
 
-  return `🔥 *MEGA LOOT DEAL!* 🔥\n\n` +
+  return `🔥 *MEGA LOOT ALERT!* 🔥\n\n` +
          `📦 *${title}*\n\n` +
          priceSection +
          store +
-         `\n⚡ *Hurry, Grab Before Price Increases!* 👇\n` +
+         profitText +
+         `\n⚡ *Hurry, Grab Before Stock Runs Out!* 👇\n` +
          `🛒 *Direct Link:* [CLICK HERE TO BUY](${affiliateUrl})\n\n` +
          `━━━━━━━━━━━━━━\n` +
-         `🔔 Join @LootBazaarOfficialIn for 24x7 Loot Alerts!`;
+         `🔔 Join @LootBazaarOfficialIn for 24x7 Loot Alerts!\n\n` +
+         `#Loot #Deals #OnlineShopping #AmazonOffers #FlipkartSale #AjioSale #MyntraLoot`;
 }
 
 /**
- * Send message to Telegram
+ * Send message with disabled preview
  */
 export async function sendTelegramMessage(chat_id, text, reply_markup = null) {
   try {
@@ -68,7 +80,9 @@ export async function sendTelegramMessage(chat_id, text, reply_markup = null) {
       chat_id,
       text,
       parse_mode: 'Markdown',
-      disable_web_page_preview: false
+      link_preview_options: {
+        is_disabled: true
+      }
     };
     if (reply_markup) {
       payload.reply_markup = reply_markup;
@@ -82,32 +96,117 @@ export async function sendTelegramMessage(chat_id, text, reply_markup = null) {
 }
 
 /**
- * Send photo with caption
+ * Send Photo post with fallback to clean text
  */
-export async function sendTelegramPhoto(chat_id, photoUrl, caption) {
+export async function sendTelegramPhoto(chat_id, photoUrl, caption, reply_markup = null) {
   try {
-    const res = await axios.post(`${TELEGRAM_API}/sendPhoto`, {
+    const payload = {
       chat_id,
       photo: photoUrl,
       caption,
       parse_mode: 'Markdown'
-    });
+    };
+    if (reply_markup) {
+      payload.reply_markup = reply_markup;
+    }
+    const res = await axios.post(`${TELEGRAM_API}/sendPhoto`, payload);
     return res.data;
   } catch (err) {
-    console.error("Telegram Photo Error:", err.response ? err.response.data : err.message);
-    // Fallback to text message
-    return sendTelegramMessage(chat_id, caption);
+    return sendTelegramMessage(chat_id, caption, reply_markup);
   }
 }
 
-// Extract URLs from text
 export function extractUrls(text) {
   const urlRegex = /(https?:\/\/[^\s]+)/g;
   return text.match(urlRegex) || [];
 }
 
 /**
- * Long Polling for Bot Interactions
+ * Autopilot: Fetch Top Trending Live Deals from EarnKaro
+ */
+export async function fetchLiveEarnKaroDeals() {
+  try {
+    const url = "https://earnkaro.com/top-selling-products/today-best-deals";
+    const res = await axios.get(url, {
+      headers: {
+        'Cookie': 'customerType=existing; X-PPS-Status=signed; RID=1107065',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      }
+    });
+
+    const match = res.data.match(/id="__NEXT_DATA__"[^>]*>([^<]+)<\/script>/);
+    if (!match) return [];
+
+    const json = JSON.parse(match[1]);
+    const items = json?.props?.pageProps?.data || [];
+
+    const deals = [];
+    for (const item of items) {
+      const attr = item.attributes;
+      if (!attr) continue;
+
+      let affLink = attr.cashback_url;
+      if (affLink.includes('id=')) {
+        affLink = affLink.replace(/id=[^&]*/, `id=${earnkaroUserId}`);
+      } else {
+        affLink = `${affLink}${earnkaroUserId}`;
+      }
+
+      deals.push({
+        id: item.id,
+        title: attr.name,
+        price: attr.category_price_starting_from,
+        profit: attr.category_earn_text,
+        store: attr.merchant_name || attr.brand,
+        imageUrl: attr.image_url,
+        affiliateUrl: affLink
+      });
+    }
+
+    return deals;
+  } catch (err) {
+    console.error("Error fetching EarnKaro deals:", err.message);
+    return [];
+  }
+}
+
+/**
+ * Autopilot Loop: Automatically post new deals at intervals
+ */
+async function runAutopilotCycle() {
+  try {
+    console.log("🔄 Autopilot: Checking for fresh trending deals...");
+    const deals = await fetchLiveEarnKaroDeals();
+    console.log(`Found ${deals.length} deals from EarnKaro.`);
+
+    for (const deal of deals) {
+      if (!postedDealIds.has(deal.id)) {
+        postedDealIds.add(deal.id);
+        const postText = formatLootPost(deal);
+
+        console.log(`🚀 Autopilot Posting: ${deal.title}`);
+        if (deal.imageUrl) {
+          await sendTelegramPhoto(channelId, deal.imageUrl, postText);
+        } else {
+          await sendTelegramMessage(channelId, postText);
+        }
+
+        // Wait 15 minutes between automated posts so channel doesn't spam users
+        break;
+      }
+    }
+  } catch (e) {
+    console.error("Autopilot error:", e.message);
+  }
+}
+
+// Start Autopilot (Runs every 30 minutes)
+setInterval(runAutopilotCycle, 30 * 60 * 1000);
+// Trigger once immediately on startup
+setTimeout(runAutopilotCycle, 5000);
+
+/**
+ * Long Polling for Interactive Forwarding & Commands
  */
 let lastUpdateId = 0;
 let pendingDeals = new Map();
@@ -126,7 +225,7 @@ async function pollUpdates() {
       for (const update of updates) {
         lastUpdateId = update.update_id;
 
-        // Callback Query (Buttons)
+        // Callback Query
         if (update.callback_query) {
           const cq = update.callback_query;
           const data = cq.data;
@@ -135,12 +234,16 @@ async function pollUpdates() {
             const deal = pendingDeals.get(dealKey);
             if (deal) {
               const postText = formatLootPost(deal);
-              await sendTelegramMessage(channelId, postText);
+              if (deal.imageUrl) {
+                await sendTelegramPhoto(channelId, deal.imageUrl, postText);
+              } else {
+                await sendTelegramMessage(channelId, postText);
+              }
               await axios.post(`${TELEGRAM_API}/answerCallbackQuery`, {
                 callback_query_id: cq.id,
                 text: "Deal Posted Successfully! 🎉"
               });
-              await sendTelegramMessage(cq.message.chat.id, `✅ Deal has been posted to ${channelId}!`);
+              await sendTelegramMessage(cq.message.chat.id, `✅ Deal posted to ${channelId}!`);
               pendingDeals.delete(dealKey);
             }
           }
@@ -157,29 +260,40 @@ async function pollUpdates() {
             await sendTelegramMessage(
               chatId,
               `👋 *Welcome to Loot Bazaar Bot Manager!*\n\n` +
-              `Aap mujhe kisi bhi product ka raw link (Amazon, Flipkart, Myntra, Ajio) bhejein.\n` +
-              `Main use turant aapke *EarnKaro Affiliate Link* me convert karke @LootBazaarOfficialIn par post karne ke liye button dunga!\n\n` +
-              `*Test Command:* Type /test to send a test loot deal.`
+              `🤖 *Autopilot Mode:* ACTIVE ✅\n` +
+              `Bot automatically fetches trending 70-90% loot offers and posts them to @LootBazaarOfficialIn.\n\n` +
+              `🔗 *Manual Forwarding:*\n` +
+              `Koi bhi custom Amazon, Flipkart, Myntra, Ajio product link yahan bhejein, bot turant EarnKaro affiliate link bana kar dega!\n\n` +
+              `*Commands:*\n` +
+              `• /autopilot - Manually trigger 1 instant trending deal\n` +
+              `• /test - Test post`
             );
+            continue;
+          }
+
+          if (text.startsWith('/autopilot')) {
+            await runAutopilotCycle();
+            await sendTelegramMessage(chatId, `⚡ Autopilot cycle triggered! Fresh deal posted to ${channelId}.`);
             continue;
           }
 
           if (text.startsWith('/test')) {
             const testDeal = {
-              title: "Noise Pulse 2 Max 1.85\" Bluetooth Calling Smart Watch",
-              price: "1199",
-              originalPrice: "5999",
-              discount: "80%",
-              store: "Amazon",
-              affiliateUrl: makeAffiliateLink("https://www.amazon.in/dp/B0B5L5115S")
+              title: "Puma Men's Regular Fit Casual T-Shirt",
+              price: "349",
+              originalPrice: "1499",
+              discount: "76%",
+              store: "Myntra",
+              imageUrl: "https://asset22.ckassets.com/resources/image/staticpage_images/myntradc71-1787573337.png",
+              affiliateUrl: makeAffiliateLink("https://www.myntra.com/tshirts/puma", "2468")
             };
             const postText = formatLootPost(testDeal);
-            await sendTelegramMessage(channelId, postText);
+            await sendTelegramPhoto(channelId, testDeal.imageUrl, postText);
             await sendTelegramMessage(chatId, `✅ Test post successfully sent to ${channelId}!`);
             continue;
           }
 
-          // Check if message contains URLs
+          // Convert link forwarded by user
           const urls = extractUrls(text);
           if (urls.length > 0) {
             const rawUrl = urls[0];
@@ -213,7 +327,7 @@ async function pollUpdates() {
 
             await sendTelegramMessage(
               chatId,
-              `🔗 *Converted Affiliate Deal Ready!*\n\n${previewText}`,
+              `🔗 *Affiliate Deal Ready!*\n\n${previewText}`,
               replyMarkup
             );
           }
@@ -226,5 +340,5 @@ async function pollUpdates() {
   }
 }
 
-console.log("🚀 Loot Bazaar Bot is active and running...");
+console.log("🚀 Loot Bazaar Bot is active with Autopilot & SEO Hashtags...");
 pollUpdates();
