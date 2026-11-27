@@ -1,0 +1,29 @@
+name: Loot Bazaar Auto Deals Scheduler
+
+on:
+  schedule:
+    # Runs every 30 minutes 24x7 completely free in GitHub Cloud
+    - cron: '*/30 * * * *'
+  workflow_dispatch: # Allows manual trigger from GitHub UI
+
+jobs:
+  post-deal:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Dependencies
+        run: npm install axios dotenv
+
+      - name: Post Fresh Deal to Telegram Channel
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          EARNKARO_USER_ID: ${{ secrets.EARNKARO_USER_ID }}
+        run: node cron.js
