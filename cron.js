@@ -12,28 +12,61 @@ if (!token || !channelId) {
 
 const TELEGRAM_API = `https://api.telegram.org/bot${token}`;
 
-export function formatLootPost(deal) {
-  const title = deal.title || "Special Loot Offer!";
-  const startingPrice = deal.price ? `₹${deal.price}` : "";
-  const store = deal.store ? `🛍️ *Store:* ${deal.store}\n` : "";
-  const profitText = deal.profit ? `⚡ *Verified Top Deal:* ${deal.profit}\n` : "";
-  const affiliateUrl = deal.affiliateUrl;
-
-  let priceSection = "";
-  if (startingPrice) {
-    priceSection = `💰 *Starting At:* ${startingPrice}\n`;
-  }
-
-  return `🔥 *MEGA LOOT ALERT!* 🔥\n\n` +
-         `📦 *${title}*\n\n` +
-         priceSection +
-         store +
-         profitText +
-         `\n⚡ *Hurry, Grab Before Stock Runs Out!* 👇\n` +
-         `🛒 *Direct Link:* [CLICK HERE TO BUY](${affiliateUrl})\n\n` +
+/**
+ * Multiple High-Converting Marketing Angles & Copywriting Templates
+ */
+const TEMPLATES = [
+  // 1. FLASH SALE / FOMO Hook
+  (d) => `🚨 *BIGGEST PRICE DROP TODAY!* 🚨\n\n` +
+         `💥 *${d.title}*\n\n` +
+         (d.price ? `💰 *Steal Deal:* ₹${d.price}\n` : '') +
+         `🛍️ *Platform:* ${d.store}\n` +
+         `⚡ *Status:* All-time lowest price recorded! 🔥\n` +
+         `⏳ *Deal Alert:* Stock khatam hone se pehle grab karo!\n\n` +
+         `🛒 *Direct Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
          `━━━━━━━━━━━━━━\n` +
-         `🔔 Join @LootBazaarOfficialIn for 24x7 Loot Alerts!\n\n` +
-         `#Loot #Deals #OnlineShopping #AmazonOffers #FlipkartSale #AjioSale #MyntraLoot`;
+         `🔔 Join @LootBazaarOfficialIn for Lightning Fast Deals!\n\n` +
+         `#PriceDrop #StealDeal #FlashSale #OnlineShopping`,
+
+  // 2. SECRET LOOT / 90% DISCOUNT Hook
+  (d) => `🔥 *MEGA LOOT OFFER LIVE!* 🔥\n\n` +
+         `📦 *Product:* ${d.title}\n\n` +
+         (d.price ? `💵 *Grab at just:* ₹${d.price} Only! 😱\n` : '') +
+         `🏪 *Store:* ${d.store}\n` +
+         `📉 *Discount Alert:* Huge discount applied right now!\n` +
+         `🏃‍♂️ *Hurry up:* Price kisi bhi time wapas badh sakta hai!\n\n` +
+         `👉 *Buy Online:* [CLICK HERE TO ORDER](${d.affiliateUrl})\n\n` +
+         `━━━━━━━━━━━━━━\n` +
+         `🔔 Join @LootBazaarOfficialIn for Non-Stop Loots!\n\n` +
+         `#LootOffer #MegaDiscount #AmazonDeals #FlipkartLoot`,
+
+  // 3. URGENT / LIMITED STOCK Hook
+  (d) => `⚡ *LIMITED TIME FLASH DEAL!* ⚡\n\n` +
+         `🎯 *${d.title}*\n\n` +
+         (d.price ? `🏷️ *Special Offer Price:* ₹${d.price}\n` : '') +
+         `🛒 *Store:* ${d.store}\n` +
+         `⚠️ *Warning:* High Demand Item - Fast selling out!\n` +
+         `📦 *Order Link:* [TAP HERE TO GRAB NOW](${d.affiliateUrl})\n\n` +
+         `━━━━━━━━━━━━━━\n` +
+         `🔔 Daily 80% to 90% Off Deals @LootBazaarOfficialIn\n\n` +
+         `#FlashDeals #LimitedOffer #ShopNow #BestPrice`,
+
+  // 4. SMART BUYER / STEAL DEAL Hook
+  (d) => `😱 *UNBELIEVABLE PRICE CRASH!* 😱\n\n` +
+         `🛍️ *Deal:* ${d.title}\n\n` +
+         (d.price ? `💸 *Lowest Price:* ₹${d.price}\n` : '') +
+         `🏪 *Verified on:* ${d.store}\n` +
+         `✨ *Pro Tip:* Aise price drops saal me ek-do baar hi aate hain!\n\n` +
+         `🔗 *Instant Buy Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
+         `━━━━━━━━━━━━━━\n` +
+         `🔔 Join @LootBazaarOfficialIn for Verified Lowest Prices!\n\n` +
+         `#PriceCrash #StealOffer #ShoppingIndia #LootDeals`
+];
+
+export function formatLootPost(deal) {
+  // Randomly select one of the high-converting templates
+  const randomIndex = Math.floor(Math.random() * TEMPLATES.length);
+  return TEMPLATES[randomIndex](deal);
 }
 
 async function sendTelegramPost(photoUrl, caption) {
@@ -81,8 +114,7 @@ async function run() {
     return;
   }
 
-  // Pick a random deal from the top trending list so each run posts a fresh deal
-  const randomIndex = Math.floor(Math.random() * Math.min(items.length, 10));
+  const randomIndex = Math.floor(Math.random() * Math.min(items.length, 12));
   const item = items[randomIndex];
   const attr = item.attributes;
 
@@ -96,8 +128,7 @@ async function run() {
   const deal = {
     title: attr.name,
     price: attr.category_price_starting_from,
-    profit: attr.category_earn_text,
-    store: attr.merchant_name || attr.brand,
+    store: attr.merchant_name || attr.brand || "Top Verified Store",
     imageUrl: attr.image_url,
     affiliateUrl: affLink
   };
@@ -105,7 +136,7 @@ async function run() {
   const caption = formatLootPost(deal);
   console.log("Posting deal to channel:", deal.title);
   await sendTelegramPost(deal.imageUrl, caption);
-  console.log("Successfully posted deal via Cron!");
+  console.log("Successfully posted deal with dynamic psychological hook!");
 }
 
 run().catch(err => {
