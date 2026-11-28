@@ -14,7 +14,19 @@ if (!token || !channelId) {
 const TELEGRAM_API = `https://api.telegram.org/bot${token}`;
 
 /**
- * Multiple High-Converting Marketing Angles & Copywriting Templates
+ * 6 Diverse Deal Feeds to ensure endless high-discount inventory
+ */
+const DEAL_FEEDS = [
+  'https://earnkaro.com/top-selling-products/today-best-deals',
+  'https://earnkaro.com/product/electronics',
+  'https://earnkaro.com/product/men-fashion',
+  'https://earnkaro.com/product/women-fashion',
+  'https://earnkaro.com/product/beauty',
+  'https://earnkaro.com/product/home-kitchen'
+];
+
+/**
+ * High-Converting Marketing Angles & Copywriting Templates
  */
 const TEMPLATES = [
   // 1. FLASH SALE / FOMO Hook
@@ -25,6 +37,7 @@ const TEMPLATES = [
          `⚡ *Status:* All-time lowest price recorded! 🔥\n` +
          `⏳ *Deal Alert:* Stock khatam hone se pehle grab karo!\n\n` +
          `🛒 *Direct Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
+         `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
          `🔔 Join @LootBazaarOfficialIn for Lightning Fast Deals!\n\n` +
          `#PriceDrop #StealDeal #FlashSale #OnlineShopping`,
@@ -37,6 +50,7 @@ const TEMPLATES = [
          `📉 *Discount Alert:* Huge discount applied right now!\n` +
          `🏃‍♂️ *Hurry up:* Price kisi bhi time wapas badh sakta hai!\n\n` +
          `👉 *Buy Online:* [CLICK HERE TO ORDER](${d.affiliateUrl})\n\n` +
+         `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
          `🔔 Join @LootBazaarOfficialIn for Non-Stop Loots!\n\n` +
          `#LootOffer #MegaDiscount #AmazonDeals #FlipkartLoot`,
@@ -48,6 +62,7 @@ const TEMPLATES = [
          `🛒 *Store:* ${d.store}\n` +
          `⚠️ *Warning:* High Demand Item - Fast selling out!\n` +
          `📦 *Order Link:* [TAP HERE TO GRAB NOW](${d.affiliateUrl})\n\n` +
+         `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
          `🔔 Daily 80% to 90% Off Deals @LootBazaarOfficialIn\n\n` +
          `#FlashDeals #LimitedOffer #ShopNow #BestPrice`,
@@ -59,6 +74,7 @@ const TEMPLATES = [
          `🏪 *Verified on:* ${d.store}\n` +
          `✨ *Pro Tip:* Aise price drops saal me ek-do baar hi aate hain!\n\n` +
          `🔗 *Instant Buy Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
+         `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
          `🔔 Join @LootBazaarOfficialIn for Verified Lowest Prices!\n\n` +
          `#PriceCrash #StealOffer #ShoppingIndia #LootDeals`
@@ -69,11 +85,6 @@ export function formatLootPost(deal) {
   return TEMPLATES[randomIndex](deal);
 }
 
-/**
- * Smart Link Converter:
- * Amazon -> Direct Official Amazon Tag (dheeraj141105-21)
- * Flipkart/Myntra/Ajio -> EarnKaro Tracked Link
- */
 export function convertToAffiliateLink(rawUrl) {
   const lower = (rawUrl || '').toLowerCase();
 
@@ -121,7 +132,7 @@ async function sendTelegramPost(photoUrl, caption) {
       return;
     }
   } catch (err) {
-    console.log("Photo send failed, falling back to text...");
+    console.log("Photo send fallback to text message...");
   }
 
   await axios.post(`${TELEGRAM_API}/sendMessage`, {
@@ -133,8 +144,11 @@ async function sendTelegramPost(photoUrl, caption) {
 }
 
 async function run() {
-  console.log("Fetching live deals from EarnKaro...");
-  const res = await axios.get("https://earnkaro.com/top-selling-products/today-best-deals", {
+  // Randomly select one category feed each run to maintain high variety
+  const targetCategoryUrl = DEAL_FEEDS[Math.floor(Math.random() * DEAL_FEEDS.length)];
+  console.log("Fetching live deals from:", targetCategoryUrl);
+
+  const res = await axios.get(targetCategoryUrl, {
     headers: {
       'Cookie': 'customerType=existing; X-PPS-Status=signed; RID=1107065',
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -150,18 +164,18 @@ async function run() {
   const json = JSON.parse(match[1]);
   const items = json?.props?.pageProps?.data || [];
   if (items.length === 0) {
-    console.log("No deals found.");
+    console.log("No deals found in category.");
     return;
   }
 
-  const randomIndex = Math.floor(Math.random() * Math.min(items.length, 12));
+  // Pick a fresh deal
+  const randomIndex = Math.floor(Math.random() * items.length);
   const item = items[randomIndex];
   const attr = item.attributes;
 
   let affLink = attr.cashback_url;
   const merchantName = (attr.merchant_name || attr.brand || '').toLowerCase();
 
-  // If deal is Amazon, use direct Amazon Tag!
   if (merchantName.includes('amazon') || affLink.includes('amazon')) {
     affLink = convertToAffiliateLink(affLink);
   } else {
