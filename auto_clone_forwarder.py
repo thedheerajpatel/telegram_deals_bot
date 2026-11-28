@@ -35,8 +35,13 @@ def resolve_and_replace_link(url):
 
     lower = final_url.lower()
 
-    # 1. Amazon Link: Use official Amazon domain with tag
+    # 1. Amazon Link: Clean short official format https://amazon.in/dp/ASIN?tag=dheeraj141105-21
     if "amazon." in lower or "amzn." in lower:
+        # Extract ASIN (10 characters)
+        asin_match = re.search(r'/(?:dp|gp/product)/([A-Z0-9]{10})', final_url)
+        if asin_match:
+            asin = asin_match.group(1)
+            return f"https://www.amazon.in/dp/{asin}?tag={AMAZON_TAG}"
         try:
             parsed = urllib.parse.urlparse(final_url)
             q = urllib.parse.parse_qs(parsed.query)
@@ -47,7 +52,7 @@ def resolve_and_replace_link(url):
             sep = "&" if "?" in final_url else "?"
             return f"{final_url}{sep}tag={AMAZON_TAG}"
 
-    # 2. Flipkart Link: Use direct Flipkart URL with parameters
+    # 2. Flipkart Link: Direct clean Flipkart URL
     if "flipkart.com" in lower or "fkrt." in lower:
         sep = "&" if "?" in final_url else "?"
         return f"{final_url}{sep}affid=rohanpouri&affExtParam2={EARNKARO_USER_ID}"
@@ -76,14 +81,13 @@ def transform_post(text):
             new_lines.append("")
             continue
 
-        # Check if line contains a label and an affiliate link (e.g., Tshirts : https://...)
+        # Pattern: "Label : https://..." or "Product Name @price https://..."
         matched = re.search(r"^(.*?)(?::|–|-|\s)\s*(https?://[^\s]+)$", line_trimmed)
-        if matched:
+        if matched and matched.group(1).strip():
             label = matched.group(1).strip()
             raw_url = matched.group(2).strip()
             aff_url = resolve_and_replace_link(raw_url)
             
-            # Format cleanly: hide long ugly tracking URLs behind official clean text
             store_label = "BUY NOW"
             if "amazon" in aff_url.lower():
                 store_label = "Amazon"
@@ -94,18 +98,23 @@ def transform_post(text):
             elif "ajio" in aff_url.lower() or "/3178" in aff_url:
                 store_label = "Ajio"
 
-            if label:
-                new_lines.append(f"🛍️ **{label}** 👉 [{store_label} Link]({aff_url})")
-            else:
-                new_lines.append(f"🛒 👉 [TAP TO BUY ON {store_label.upper()}]({aff_url})")
+            new_lines.append(f"🛍️ **{label}** 👉 [{store_label} Loot Deal]({aff_url})")
+
         elif "http://" in line_trimmed or "https://" in line_trimmed:
-            # Inline links inside text
-            def replacer(m):
-                u = m.group(0)
-                aff = resolve_and_replace_link(u)
-                return f"[DIRECT BUY LINK]({aff})"
-            formatted_line = re.sub(r"https?://[^\s]+", replacer, line_trimmed)
-            new_lines.append(formatted_line)
+            # Lines that are standalone URLs or contain URLs
+            url_match = re.search(r"https?://[^\s]+", line_trimmed)
+            if url_match:
+                raw_url = url_match.group(0)
+                aff_url = resolve_and_replace_link(raw_url)
+                prefix_text = line_trimmed.replace(raw_url, '').strip()
+
+                store_label = "Amazon" if "amazon" in aff_url.lower() else ("Flipkart" if "flipkart" in aff_url.lower() else "Official Store")
+                button_text = f"🛒 👉 [{store_label} Deal Link]({aff_url})"
+                
+                if prefix_text:
+                    new_lines.append(f"{prefix_text}\n{button_text}")
+                else:
+                    new_lines.append(button_text)
         else:
             new_lines.append(line_trimmed)
 
@@ -126,9 +135,9 @@ async def handle_new_loot(event):
 
     try:
         if event.media:
-            await client.send_file(DESTINATION_CHANNEL, event.media, caption=formatted_text)
+            await client.send_file(DESTINATION_CHANNEL, event.media, caption=formatted_text, parse_mode='md')
         else:
-            await client.send_message(DESTINATION_CHANNEL, formatted_text, link_preview=False)
+            await client.send_message(DESTINATION_CHANNEL, formatted_text, parse_mode='md', link_preview=False)
         print("✅ [AUTO-FORWARDED] Clean hyperlinked deal posted to @LootBazaarOfficialIn!")
     except Exception as e:
         print(f"❌ Error sending message: {e}")
@@ -137,7 +146,7 @@ async def main():
     await client.start()
     me = await client.get_me()
     print(f"✅ Connected as: {me.first_name} (@{me.username})")
-    print(f"🎧 Listening to channel ID {SOURCE_CHANNEL_ID} with clean official hyperlinks...")
+    print(f"🎧 Listening to channel ID {SOURCE_CHANNEL_ID} with clean official buttons...")
     await client.run_until_disconnected()
 
 if __name__ == "__main__":
