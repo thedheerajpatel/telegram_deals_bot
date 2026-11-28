@@ -34,7 +34,6 @@ const TEMPLATES = [
          `📉 *Status:* Heavy Price Crash Verified!\n` +
          `⏳ *Deal Alert:* Stock khatam hone se pehle grab karo!\n\n` +
          `🛒 *Direct Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
-         `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
          `🔔 Join @LootBazaarOfficialIn for Lightning Fast Deals!\n\n` +
          `#PriceDrop #StealDeal #FlashSale #OnlineShopping`,
@@ -47,7 +46,6 @@ const TEMPLATES = [
          `🏪 *Store:* ${d.store}\n` +
          `🏃‍♂️ *Hurry up:* Price kisi bhi time badh sakta hai!\n\n` +
          `👉 *Buy Online:* [CLICK HERE TO ORDER](${d.affiliateUrl})\n\n` +
-         `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
          `🔔 Join @LootBazaarOfficialIn for Non-Stop Loots!\n\n` +
          `#LootOffer #MegaDiscount #AmazonDeals #FlipkartLoot`,
@@ -59,7 +57,6 @@ const TEMPLATES = [
          `🛒 *Store:* ${d.store}\n` +
          `⚠️ *Warning:* High Demand Item - Fast selling out!\n\n` +
          `📦 *Order Link:* [TAP HERE TO GRAB NOW](${d.affiliateUrl})\n\n` +
-         `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
          `🔔 Daily Verified Price Drops @LootBazaarOfficialIn\n\n` +
          `#FlashDeals #LimitedOffer #ShopNow #BestPrice`,
@@ -72,7 +69,6 @@ const TEMPLATES = [
          `🏪 *Verified on:* ${d.store}\n` +
          `✨ *Pro Tip:* Aise price drops saal me ek-do baar hi aate hain!\n\n` +
          `🔗 *Instant Buy Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
-         `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
          `🔔 Join @LootBazaarOfficialIn for Verified Lowest Prices!\n\n` +
          `#PriceCrash #StealOffer #ShoppingIndia #LootDeals`
