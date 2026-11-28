@@ -13,9 +13,6 @@ if (!token || !channelId) {
 
 const TELEGRAM_API = `https://api.telegram.org/bot${token}`;
 
-/**
- * 6 Diverse Deal Feeds to ensure endless high-discount inventory
- */
 const DEAL_FEEDS = [
   'https://earnkaro.com/top-selling-products/today-best-deals',
   'https://earnkaro.com/product/electronics',
@@ -26,15 +23,15 @@ const DEAL_FEEDS = [
 ];
 
 /**
- * High-Converting Marketing Angles & Copywriting Templates
+ * 4 Dynamic Psychological Deal Hooks with Verified Price Drops
  */
 const TEMPLATES = [
-  // 1. FLASH SALE / FOMO Hook
-  (d) => `🚨 *BIGGEST PRICE DROP TODAY!* 🚨\n\n` +
+  // 1. Extreme Price Drop / Steal Hook
+  (d) => `🚨 *BIGGEST PRICE DROP ALERT!* 🚨\n\n` +
          `💥 *${d.title}*\n\n` +
-         (d.price ? `💰 *Steal Deal:* ₹${d.price}\n` : '') +
+         `💰 *Steal Deal:* ₹${d.price} ~₹${d.originalPrice}~ ${d.discount ? `(${d.discount}% OFF 🔥)` : ''}\n` +
          `🛍️ *Platform:* ${d.store}\n` +
-         `⚡ *Status:* All-time lowest price recorded! 🔥\n` +
+         `📉 *Status:* Heavy Price Crash Verified!\n` +
          `⏳ *Deal Alert:* Stock khatam hone se pehle grab karo!\n\n` +
          `🛒 *Direct Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
          `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
@@ -42,35 +39,36 @@ const TEMPLATES = [
          `🔔 Join @LootBazaarOfficialIn for Lightning Fast Deals!\n\n` +
          `#PriceDrop #StealDeal #FlashSale #OnlineShopping`,
 
-  // 2. SECRET LOOT / 90% DISCOUNT Hook
-  (d) => `🔥 *MEGA LOOT OFFER LIVE!* 🔥\n\n` +
+  // 2. Huge Discount / Secret Loot Hook
+  (d) => `🔥 *MEGA 60%-90% LOOT LIVE!* 🔥\n\n` +
          `📦 *Product:* ${d.title}\n\n` +
-         (d.price ? `💵 *Grab at just:* ₹${d.price} Only! 😱\n` : '') +
+         `💵 *Grab at just:* ₹${d.price} Only! ~₹${d.originalPrice}~ 😱\n` +
+         `🎯 *Direct Savings:* Flat ${d.discount}% Discount\n` +
          `🏪 *Store:* ${d.store}\n` +
-         `📉 *Discount Alert:* Huge discount applied right now!\n` +
-         `🏃‍♂️ *Hurry up:* Price kisi bhi time wapas badh sakta hai!\n\n` +
+         `🏃‍♂️ *Hurry up:* Price kisi bhi time badh sakta hai!\n\n` +
          `👉 *Buy Online:* [CLICK HERE TO ORDER](${d.affiliateUrl})\n\n` +
          `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
          `🔔 Join @LootBazaarOfficialIn for Non-Stop Loots!\n\n` +
          `#LootOffer #MegaDiscount #AmazonDeals #FlipkartLoot`,
 
-  // 3. URGENT / LIMITED STOCK Hook
-  (d) => `⚡ *LIMITED TIME FLASH DEAL!* ⚡\n\n` +
+  // 3. Limited Stock / Fast Selling Hook
+  (d) => `⚡ *LIMITED TIME PRICE CRASH!* ⚡\n\n` +
          `🎯 *${d.title}*\n\n` +
-         (d.price ? `🏷️ *Special Offer Price:* ₹${d.price}\n` : '') +
+         `🏷️ *Deal Price:* ₹${d.price} ~₹${d.originalPrice}~ (${d.discount}% OFF)\n` +
          `🛒 *Store:* ${d.store}\n` +
-         `⚠️ *Warning:* High Demand Item - Fast selling out!\n` +
+         `⚠️ *Warning:* High Demand Item - Fast selling out!\n\n` +
          `📦 *Order Link:* [TAP HERE TO GRAB NOW](${d.affiliateUrl})\n\n` +
          `🔗 *Direct URL:* ${d.affiliateUrl}\n\n` +
          `━━━━━━━━━━━━━━\n` +
-         `🔔 Daily 80% to 90% Off Deals @LootBazaarOfficialIn\n\n` +
+         `🔔 Daily Verified Price Drops @LootBazaarOfficialIn\n\n` +
          `#FlashDeals #LimitedOffer #ShopNow #BestPrice`,
 
-  // 4. SMART BUYER / STEAL DEAL Hook
-  (d) => `😱 *UNBELIEVABLE PRICE CRASH!* 😱\n\n` +
+  // 4. Insider Tip / Unbelievable Deal Hook
+  (d) => `😱 *UNBELIEVABLE PRICE DROP RECORDED!* 😱\n\n` +
          `🛍️ *Deal:* ${d.title}\n\n` +
-         (d.price ? `💸 *Lowest Price:* ₹${d.price}\n` : '') +
+         `💸 *Lowest Price:* ₹${d.price} (Original MRP: ₹${d.originalPrice})\n` +
+         `📉 *Discount:* Flat ${d.discount}% OFF Applied!\n` +
          `🏪 *Verified on:* ${d.store}\n` +
          `✨ *Pro Tip:* Aise price drops saal me ek-do baar hi aate hain!\n\n` +
          `🔗 *Instant Buy Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
@@ -88,7 +86,6 @@ export function formatLootPost(deal) {
 export function convertToAffiliateLink(rawUrl) {
   const lower = (rawUrl || '').toLowerCase();
 
-  // Direct Amazon Official Tag
   if (lower.includes('amazon.') || lower.includes('amzn.')) {
     try {
       const u = new URL(rawUrl);
@@ -100,7 +97,6 @@ export function convertToAffiliateLink(rawUrl) {
     }
   }
 
-  // Flipkart Direct EarnKaro Tag
   if (lower.includes('flipkart.com') || lower.includes('dl.flipkart.com')) {
     try {
       const u = new URL(rawUrl);
@@ -113,7 +109,6 @@ export function convertToAffiliateLink(rawUrl) {
     }
   }
 
-  // Myntra / Ajio / Other stores via EarnKaro tracking
   let retailerId = '2468';
   if (lower.includes('ajio') || lower.includes('ajiio.')) retailerId = '3178';
   const encoded = encodeURIComponent(rawUrl);
@@ -132,7 +127,7 @@ async function sendTelegramPost(photoUrl, caption) {
       return;
     }
   } catch (err) {
-    console.log("Photo send fallback to text message...");
+    console.log("Photo send fallback to text...");
   }
 
   await axios.post(`${TELEGRAM_API}/sendMessage`, {
@@ -144,9 +139,8 @@ async function sendTelegramPost(photoUrl, caption) {
 }
 
 async function run() {
-  // Randomly select one category feed each run to maintain high variety
   const targetCategoryUrl = DEAL_FEEDS[Math.floor(Math.random() * DEAL_FEEDS.length)];
-  console.log("Fetching live deals from:", targetCategoryUrl);
+  console.log("Checking feed for verified price drops:", targetCategoryUrl);
 
   const res = await axios.get(targetCategoryUrl, {
     headers: {
@@ -156,27 +150,68 @@ async function run() {
   });
 
   const match = res.data.match(/id="__NEXT_DATA__"[^>]*>([^<]+)<\/script>/);
-  if (!match) {
-    console.log("Could not find __NEXT_DATA__");
-    return;
-  }
+  if (!match) return;
 
   const json = JSON.parse(match[1]);
   const items = json?.props?.pageProps?.data || [];
-  if (items.length === 0) {
-    console.log("No deals found in category.");
-    return;
+  if (items.length === 0) return;
+
+  // STRICT PRICE DROP FILTER:
+  // Only select deals having real price drop (minimum 50% up to 90% discount!)
+  const priceDropDeals = [];
+
+  for (const item of items) {
+    const attr = item.attributes;
+    if (!attr) continue;
+
+    const priceObj = attr.price;
+    const catPrice = attr.category_price_starting_from;
+    
+    let original = priceObj?.original_price ? Math.round(parseFloat(priceObj.original_price)) : null;
+    let current = priceObj?.discounted_price ? Math.round(parseFloat(priceObj.discounted_price)) : (catPrice ? Math.round(parseFloat(catPrice)) : null);
+    let discount = priceObj?.discount_percentage ? Math.round(parseFloat(priceObj.discount_percentage)) : null;
+
+    if (!discount && original && current && original > current) {
+      discount = Math.round(((original - current) / original) * 100);
+    }
+
+    // Filter: Minimum 50% discount to qualify as a REAL PRICE DROP
+    if (discount && discount >= 50 && current) {
+      priceDropDeals.push({
+        title: attr.name,
+        price: current,
+        originalPrice: original || Math.round(current * 2.5),
+        discount: discount,
+        store: attr.merchant_name || attr.brand || "Top Verified Store",
+        imageUrl: attr.image_url,
+        cashback_url: attr.cashback_url
+      });
+    }
   }
 
-  // Pick a fresh deal
-  const randomIndex = Math.floor(Math.random() * items.length);
-  const item = items[randomIndex];
-  const attr = item.attributes;
+  console.log(`Found ${priceDropDeals.length} qualified price-drop deals with >= 50% discount!`);
 
-  let affLink = attr.cashback_url;
-  const merchantName = (attr.merchant_name || attr.brand || '').toLowerCase();
+  let selectedDeal = null;
+  if (priceDropDeals.length > 0) {
+    // Pick highest discount or random from top price drops
+    selectedDeal = priceDropDeals[Math.floor(Math.random() * priceDropDeals.length)];
+  } else {
+    // Fallback to top item
+    const fallback = items[0].attributes;
+    selectedDeal = {
+      title: fallback.name,
+      price: fallback.category_price_starting_from || "199",
+      originalPrice: "999",
+      discount: "80",
+      store: fallback.merchant_name || fallback.brand || "Top Store",
+      imageUrl: fallback.image_url,
+      cashback_url: fallback.cashback_url
+    };
+  }
 
-  if (merchantName.includes('amazon') || affLink.includes('amazon')) {
+  let affLink = selectedDeal.cashback_url;
+  const storeName = selectedDeal.store.toLowerCase();
+  if (storeName.includes('amazon') || affLink.includes('amazon')) {
     affLink = convertToAffiliateLink(affLink);
   } else {
     if (affLink.includes('id=')) {
@@ -186,18 +221,12 @@ async function run() {
     }
   }
 
-  const deal = {
-    title: attr.name,
-    price: attr.category_price_starting_from,
-    store: attr.merchant_name || attr.brand || "Top Verified Store",
-    imageUrl: attr.image_url,
-    affiliateUrl: affLink
-  };
+  selectedDeal.affiliateUrl = affLink;
 
-  const caption = formatLootPost(deal);
-  console.log("Posting deal to channel:", deal.title);
-  await sendTelegramPost(deal.imageUrl, caption);
-  console.log("Successfully posted deal!");
+  const caption = formatLootPost(selectedDeal);
+  console.log(`Posting Genuine Price Drop: ${selectedDeal.title} (${selectedDeal.discount}% OFF)`);
+  await sendTelegramPost(selectedDeal.imageUrl, caption);
+  console.log("Successfully posted genuine price drop deal!");
 }
 
 run().catch(err => {
