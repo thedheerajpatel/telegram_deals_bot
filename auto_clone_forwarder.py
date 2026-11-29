@@ -143,11 +143,16 @@ async def handle_new_loot(event):
         print(f"❌ Error sending message: {e}")
 
 async def main():
-    await client.start()
-    me = await client.get_me()
-    print(f"✅ Connected as: {me.first_name} (@{me.username})")
-    print(f"🎧 Listening to channel ID {SOURCE_CHANNEL_ID} with clean official buttons...")
-    await client.run_until_disconnected()
+    while True:
+        try:
+            await client.start()
+            me = await client.get_me()
+            print(f"✅ Connected as: {me.first_name} (@{me.username})")
+            print(f"🎧 Listening to channel ID {SOURCE_CHANNEL_ID} with clean official buttons...")
+            await client.run_until_disconnected()
+        except Exception as e:
+            print(f"⚠️ Connection dropped ({e}). Retrying in 10 seconds...")
+            await asyncio.sleep(10)
 
 if __name__ == "__main__":
     import asyncio
