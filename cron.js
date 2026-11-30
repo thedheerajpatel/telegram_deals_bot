@@ -134,6 +134,78 @@ async function sendTelegramPost(photoUrl, caption) {
   });
 }
 
+function cleanMarkdownForSocial(text) {
+  return text
+    .replace(/\*/g, '')
+    .replace(/~/g, '')
+    .replace(/\[(.*?)\]\((.*?)\)/g, '$2');
+}
+
+async function sendFacebookPost(photoUrl, caption, affiliateUrl) {
+  const pageId = process.env.FACEBOOK_PAGE_ID;
+  const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
+  if (!pageId || !pageToken) {
+    console.log("Facebook credentials not configured, skipping Facebook post.");
+    return;
+  }
+
+  try {
+    const cleanCaption = cleanMarkdownForSocial(caption);
+    const postText = `${cleanCaption}\n\n👉 Direct Deal Link: ${affiliateUrl}`;
+
+    if (photoUrl) {
+      await axios.post(`https://graph.facebook.com/v22.0/${pageId}/photos`, {
+        url: photoUrl,
+        caption: postText,
+        access_token: pageToken
+      });
+    } else {
+      await axios.post(`https://graph.facebook.com/v22.0/${pageId}/feed`, {
+        message: postText,
+        access_token: pageToken
+      });
+    }
+    console.log("✅ Successfully posted deal to Facebook Page!");
+  } catch (err) {
+    console.error("Facebook Post Error:", err.response?.data?.error?.message || err.message);
+  }
+}
+
+async function sendInstagramPost(photoUrl, caption, affiliateUrl) {
+  const igUserId = process.env.INSTAGRAM_BUSINESS_ID;
+  const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
+  if (!igUserId || !pageToken || !photoUrl) {
+    console.log("Instagram credentials or image not provided, skipping Instagram post.");
+    return;
+  }
+
+  try {
+    const cleanCaption = cleanMarkdownForSocial(caption);
+    const igText = `${cleanCaption}\n\n🔗 Deal Link in Bio & Telegram @LootBazaarOfficialIn\n\n#LootBazaar #DealsIndia #AmazonDeals #FlipkartLoot #OnlineShopping`;
+
+    // 1. Create IG Container
+    const containerRes = await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media`, {
+      image_url: photoUrl,
+      caption: igText,
+      access_token: pageToken
+    });
+
+    const creationId = containerRes.data?.id;
+    if (creationId) {
+      // 3-second delay for image upload processing
+      await new Promise(r => setTimeout(r, 3000));
+
+      await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media_publish`, {
+        creation_id: creationId,
+        access_token: pageToken
+      });
+      console.log("✅ Successfully posted deal to Instagram!");
+    }
+  } catch (err) {
+    console.error("Instagram Post Error:", err.response?.data?.error?.message || err.message);
+  }
+}
+
 async function run() {
   const targetCategoryUrl = DEAL_FEEDS[Math.floor(Math.random() * DEAL_FEEDS.length)];
   console.log("Checking feed for verified price drops:", targetCategoryUrl);
@@ -221,8 +293,17 @@ async function run() {
 
   const caption = formatLootPost(selectedDeal);
   console.log(`Posting Genuine Price Drop: ${selectedDeal.title} (${selectedDeal.discount}% OFF)`);
+  
+  // 1. Post to Telegram Channel
   await sendTelegramPost(selectedDeal.imageUrl, caption);
-  console.log("Successfully posted genuine price drop deal!");
+  
+  // 2. Post to Facebook Page
+  await sendFacebookPost(selectedDeal.imageUrl, caption, selectedDeal.affiliateUrl);
+
+  // 3. Post to Instagram Business Account
+  await sendInstagramPost(selectedDeal.imageUrl, caption, selectedDeal.affiliateUrl);
+
+  console.log("Successfully posted deal across Telegram, Facebook Page & Instagram!");
 }
 
 run().catch(err => {
