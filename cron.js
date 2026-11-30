@@ -134,7 +134,7 @@ async function sendTelegramPost(photoUrl, caption) {
   });
 }
 
-function formatSocialPost(deal) {
+function formatFacebookPost(deal) {
   return `🚨 BIG PRICE CRASH (${deal.discount}% OFF)! 🚨\n\n` +
          `🛍️ ${deal.title}\n` +
          `💰 Deal Price: ₹${deal.price} (MRP: ₹${deal.originalPrice})\n` +
@@ -142,6 +142,17 @@ function formatSocialPost(deal) {
          `🛒 BUY HERE: ${deal.affiliateUrl}\n\n` +
          `🔔 Join @LootBazaarOfficialIn on Telegram for 24x7 Loot Alerts!\n` +
          `#LootBazaar #PriceDrop #DealsIndia #OnlineShopping`;
+}
+
+function formatInstagramPost(deal) {
+  return `🚨 BIG PRICE CRASH (${deal.discount}% OFF)! 🚨\n\n` +
+         `🛍️ ${deal.title}\n` +
+         `💰 Deal Price: ₹${deal.price} ~₹${deal.originalPrice}~\n` +
+         `🏪 Store: ${deal.store}\n\n` +
+         `🛒 KHARIDNE KE LIYE:\n` +
+         `👉 Profile Bio me Link par tap karein!\n` +
+         `👉 Ya Telegram join karein: @LootBazaarOfficialIn\n\n` +
+         `#LootBazaar #PriceDrop #DealsIndia #AmazonDeals #FlipkartLoot #OnlineShopping`;
 }
 
 async function sendFacebookPost(photoUrl, deal) {
@@ -153,7 +164,7 @@ async function sendFacebookPost(photoUrl, deal) {
   }
 
   try {
-    const postText = formatSocialPost(deal);
+    const postText = formatFacebookPost(deal);
 
     if (photoUrl) {
       await axios.post(`https://graph.facebook.com/v22.0/${pageId}/photos`, {
@@ -182,7 +193,7 @@ async function sendInstagramPost(photoUrl, deal) {
   }
 
   try {
-    const igText = `${formatSocialPost(deal)}\n\n🔗 Link in Bio & Telegram @LootBazaarOfficialIn`;
+    const igText = formatInstagramPost(deal);
 
     // 1. Create IG Container
     const containerRes = await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media`, {
