@@ -134,14 +134,17 @@ async function sendTelegramPost(photoUrl, caption) {
   });
 }
 
-function cleanMarkdownForSocial(text) {
-  return text
-    .replace(/\*/g, '')
-    .replace(/~/g, '')
-    .replace(/\[(.*?)\]\((.*?)\)/g, '$2');
+function formatSocialPost(deal) {
+  return `🚨 BIG PRICE CRASH (${deal.discount}% OFF)! 🚨\n\n` +
+         `🛍️ ${deal.title}\n` +
+         `💰 Deal Price: ₹${deal.price} (MRP: ₹${deal.originalPrice})\n` +
+         `🏪 Store: ${deal.store}\n\n` +
+         `🛒 BUY HERE: ${deal.affiliateUrl}\n\n` +
+         `🔔 Join @LootBazaarOfficialIn on Telegram for 24x7 Loot Alerts!\n` +
+         `#LootBazaar #PriceDrop #DealsIndia #OnlineShopping`;
 }
 
-async function sendFacebookPost(photoUrl, caption, affiliateUrl) {
+async function sendFacebookPost(photoUrl, deal) {
   const pageId = process.env.FACEBOOK_PAGE_ID;
   const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
   if (!pageId || !pageToken) {
@@ -150,8 +153,7 @@ async function sendFacebookPost(photoUrl, caption, affiliateUrl) {
   }
 
   try {
-    const cleanCaption = cleanMarkdownForSocial(caption);
-    const postText = `${cleanCaption}\n\n👉 Direct Deal Link: ${affiliateUrl}`;
+    const postText = formatSocialPost(deal);
 
     if (photoUrl) {
       await axios.post(`https://graph.facebook.com/v22.0/${pageId}/photos`, {
@@ -171,7 +173,7 @@ async function sendFacebookPost(photoUrl, caption, affiliateUrl) {
   }
 }
 
-async function sendInstagramPost(photoUrl, caption, affiliateUrl) {
+async function sendInstagramPost(photoUrl, deal) {
   const igUserId = process.env.INSTAGRAM_BUSINESS_ID;
   const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
   if (!igUserId || !pageToken || !photoUrl) {
@@ -180,8 +182,7 @@ async function sendInstagramPost(photoUrl, caption, affiliateUrl) {
   }
 
   try {
-    const cleanCaption = cleanMarkdownForSocial(caption);
-    const igText = `${cleanCaption}\n\n🔗 Deal Link in Bio & Telegram @LootBazaarOfficialIn\n\n#LootBazaar #DealsIndia #AmazonDeals #FlipkartLoot #OnlineShopping`;
+    const igText = `${formatSocialPost(deal)}\n\n🔗 Link in Bio & Telegram @LootBazaarOfficialIn`;
 
     // 1. Create IG Container
     const containerRes = await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media`, {
@@ -192,7 +193,6 @@ async function sendInstagramPost(photoUrl, caption, affiliateUrl) {
 
     const creationId = containerRes.data?.id;
     if (creationId) {
-      // 3-second delay for image upload processing
       await new Promise(r => setTimeout(r, 3000));
 
       await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media_publish`, {
@@ -298,10 +298,10 @@ async function run() {
   await sendTelegramPost(selectedDeal.imageUrl, caption);
   
   // 2. Post to Facebook Page
-  await sendFacebookPost(selectedDeal.imageUrl, caption, selectedDeal.affiliateUrl);
+  await sendFacebookPost(selectedDeal.imageUrl, selectedDeal);
 
   // 3. Post to Instagram Business Account
-  await sendInstagramPost(selectedDeal.imageUrl, caption, selectedDeal.affiliateUrl);
+  await sendInstagramPost(selectedDeal.imageUrl, selectedDeal);
 
   console.log("Successfully posted deal across Telegram, Facebook Page & Instagram!");
 }
