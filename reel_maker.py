@@ -8,6 +8,7 @@ using Pillow + FFmpeg + upbeat royalty-free BGM.
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import textwrap
@@ -21,17 +22,31 @@ DEFAULT_BGM = os.path.join(BASE_DIR, "assets", "bgm_7s.mp3")
 W, H = 1080, 1920
 
 
+def get_ffmpeg_bin() -> str:
+    bin_path = shutil.which("ffmpeg")
+    if bin_path:
+        return bin_path
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return "ffmpeg"
+
+
 def load_font(size: int, bold: bool = True):
     """Load crisp TTF font across Ubuntu (GitHub Actions) and Android (Termux)."""
     bold_candidates = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
         "/system/fonts/DroidSans-Bold.ttf",
         "/system/fonts/Roboto-Bold.ttf",
     ]
     reg_candidates = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/ubuntu/Ubuntu-R.ttf",
         "/system/fonts/Roboto-Regular.ttf",
         "/system/fonts/DroidSans.ttf",
     ]
@@ -42,7 +57,16 @@ def load_font(size: int, bold: bool = True):
                 return ImageFont.truetype(fp, size)
             except Exception:
                 pass
-    return ImageFont.load_default()
+    # Fallback: scan /usr/share/fonts for any bold/regular ttf
+    if os.path.isdir("/usr/share/fonts"):
+        for root, _, files in os.walk("/usr/share/fonts"):
+            for fn in files:
+                if fn.lower().endswith(".ttf") and (not bold or "bold" in fn.lower()):
+                    try:
+                        return ImageFont.truetype(os.path.join(root, fn), size)
+                    except Exception:
+                        pass
+    return ImageFont.load_default(size=size) if hasattr(ImageFont.load_default(), "size") else ImageFont.load_default()
 
 
 def clean_text(s: str) -> str:
@@ -222,7 +246,8 @@ def assemble_reel(slide1_path, slide2_path, out_mp4):
         "[1:v]scale=1080:1920,zoompan=z='min(zoom+0.0010,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=114:s=1080x1920:fps=30,format=yuv420p[v1];"
         "[v0][v1]xfade=transition=slideleft:duration=0.4:offset=2.8,format=yuv420p[vout]"
     )
-    cmd = ["ffmpeg", "-y", "-i", slide1_path, "-i", slide2_path]
+    ffmpeg_bin = get_ffmpeg_bin()
+    cmd = [ffmpeg_bin, "-y", "-i", slide1_path, "-i", slide2_path]
     if has_bgm:
         cmd.extend(["-i", DEFAULT_BGM])
         cmd.extend([

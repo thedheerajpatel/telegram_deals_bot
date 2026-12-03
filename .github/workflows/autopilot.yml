@@ -18,13 +18,16 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install FFmpeg & Python Reel Dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg python3-pil python3-requests fonts-dejavu-core
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-      - name: Install Dependencies
-        run: npm install axios dotenv
+      - name: Install Python Reel Dependencies
+        run: python -m pip install -q pillow requests imageio-ffmpeg
+
+      - name: Install Node Dependencies
+        run: npm install --silent axios dotenv
 
       - name: Post Fresh Deal to Telegram, Facebook Reels & Instagram Reels
         env:
