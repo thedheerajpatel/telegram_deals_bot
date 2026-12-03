@@ -165,8 +165,13 @@ def transform_post(text: str):
     footer = "\n\n━━━━━━━━━━━━━━\n🔔 **Join @LootBazaarOfficialIn for 24x7 Loot Alerts!**"
     tg_text = header + "\n".join(tg_lines).strip() + footer
 
-    fb_header = "🔥 LOOT BAZAAR FLASH ALERT! 🔥\n\n"
-    fb_footer = "\n\n🔔 Join Telegram @LootBazaarOfficialIn for faster alerts!\n#LootBazaar #FlashDeal #DealsIndia"
+    fb_header = "🔥 LIMITED-TIME LOOT ALERT! 🔥\n\n"
+    store_tag = "#AmazonDealsIndia" if "amazon" in (primary_url or "").lower() else ("#FlipkartLoot" if "flipkart" in (primary_url or "").lower() else "#DealsIndia")
+    fb_footer = (
+        "\n\n💾 Save & Share before stock runs out!"
+        "\n⚡ Faster 24x7 Loot Alerts 👉 https://t.me/LootBazaarOfficialIn"
+        f"\n#LootBazaarIndia {store_tag} #PriceDropIndia #OnlineShoppingOffers"
+    )
     fb_text = fb_header + "\n".join(fb_lines).strip() + fb_footer
 
     return tg_text, fb_text, primary_url

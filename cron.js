@@ -220,26 +220,92 @@ async function sendTelegramPost(deal, caption) {
   });
 }
 
+function getSeoProfile(deal) {
+  const blob = `${deal.title} ${deal.store}`.toLowerCase();
+  const storeTag = deal.store.replace(/[^a-zA-Z0-9]/g, '');
+
+  const categories = [
+    {
+      re: /headphone|earbud|airdope|speaker|power\s*bank|watch|smartwatch|charger|cable|mouse|keyboard|usb|bluetooth|trimmer/,
+      niche: 'budget tech & electronics deals in India',
+      tags: ['#TechDealsIndia', '#BudgetGadgets', '#TechLoot', '#GadgetFinds'],
+    },
+    {
+      re: /jewel|pearl|necklace|earring|bangle|bracelet|ring|bag|backpack|wallet|clutch|sunglass|belt/,
+      niche: 'affordable accessories & jewellery deals India',
+      tags: ['#FashionFindsIndia', '#BudgetAccessories', '#StyleUnderBudget', '#StealDeals'],
+    },
+    {
+      re: /shoe|sneaker|sandal|slipper|loafer|boot|heel|flip\s*flop|footwear|running/,
+      niche: 'branded footwear offers & sneaker deals India',
+      tags: ['#FootwearDeals', '#BudgetShoesIndia', '#SneakerDeals', '#ShoeOffers'],
+    },
+    {
+      re: /perfume|parfum|deodorant|serum|cream|moisturizer|sunscreen|face\s*wash|shampoo|makeup|lipstick|butter|lotion/,
+      niche: 'skincare, perfume & grooming loot offers India',
+      tags: ['#SkincareIndia', '#BeautyDealsIndia', '#PerfumeOffers', '#GroomingDeals'],
+    },
+    {
+      re: /kurta|shirt|t-shirt|tshirt|jean|dress|top|saree|hoodie|jacket|trouser|pant|ethnic|denim/,
+      niche: 'affordable fashion & clothing price drops India',
+      tags: ['#BudgetFashionIndia', '#OutfitFinds', '#FashionSteals', '#DailyDealsIndia'],
+    },
+    {
+      re: /decor|frame|lamp|bottle|flask|kitchen|bedsheet|pillow|curtain|vase|flower|storage|organizer/,
+      niche: 'budget home decor & kitchen finds India',
+      tags: ['#HomeDecorIndia', '#KitchenFinds', '#BudgetHome', '#HomeSteals'],
+    },
+  ];
+
+  const matched = categories.find((c) => c.re.test(blob)) || {
+    niche: 'verified daily online shopping deals India',
+    tags: ['#DealsIndia', '#StealDealsIndia', '#BudgetFinds', '#ShoppingOffers'],
+  };
+
+  const storeHashtag = storeTag ? `#${storeTag}Deals` : '#OnlineShoppingIndia';
+  return {
+    niche: matched.niche,
+    hashtags: ['#LootBazaarIndia', storeHashtag, ...matched.tags, '#PriceDropAlert', '#ReelsIndia'].join(' '),
+    fbHashtags: ['#LootBazaarIndia', storeHashtag, matched.tags[0], matched.tags[1]].join(' '),
+  };
+}
+
+function pickSocialHook(deal) {
+  const ceil = Math.ceil((deal.price + 1) / 100) * 100;
+  const hooks = [
+    `Wait for the price drop 🤯 (${deal.discount}% OFF on ${deal.store}!)`,
+    `Branded ${deal.store} loot under ₹${ceil}! 🔥 Only ₹${deal.price} right now`,
+    `Don't pay ₹${deal.originalPrice} ❌ Grab this at just ₹${deal.price}!`,
+    `Secret ${deal.discount}% OFF deal live right now! ⚡ Stock limited`,
+  ];
+  return hooks[Math.floor(Math.random() * hooks.length)];
+}
+
 function formatFacebookCaption(deal) {
-  return `🚨 ${deal.discount}% OFF PRICE CRASH! 🚨\n\n` +
+  const seo = getSeoProfile(deal);
+  const hook = pickSocialHook(deal);
+  return `${hook}\n\n` +
          `🛍️ ${deal.title}\n` +
-         `💰 Deal Price: ₹${deal.price} (MRP: ₹${deal.originalPrice})\n` +
-         `🏪 Store: ${deal.store}\n\n` +
+         `💰 Deal Price: ₹${deal.price} (MRP: ₹${deal.originalPrice} — Save ₹${deal.originalPrice - deal.price}!)\n` +
+         `🏪 Verified Store: ${deal.store}\n\n` +
          `🛒 BUY NOW: ${deal.affiliateUrl}\n\n` +
-         `🔔 Daily 70-90% OFF Loots 👉 https://t.me/LootBazaarOfficialIn\n` +
-         `#LootBazaar #PriceDrop #DealsIndia #ReelsIndia #ShoppingDeals`;
+         `⚡ Daily ${seo.niche} 👉 https://t.me/LootBazaarOfficialIn\n` +
+         `💾 Save & Share this Reel before the price jumps back up!\n\n` +
+         `${seo.fbHashtags}`;
 }
 
 function formatInstagramCaption(deal) {
-  return `🚨 ${deal.discount}% OFF PRICE CRASH! 🚨\n\n` +
+  const seo = getSeoProfile(deal);
+  const hook = pickSocialHook(deal);
+  return `${hook}\n\n` +
          `🛍️ ${deal.title}\n` +
-         `💰 Deal Price: ₹${deal.price} (MRP: ₹${deal.originalPrice})\n` +
-         `🏪 Store: ${deal.store}\n\n` +
-         `🛒 HOW TO BUY?\n` +
-         `1️⃣ Profile BIO me Telegram Link par tap karein\n` +
-         `2️⃣ Ya search karein Telegram par: @LootBazaarOfficialIn\n\n` +
-         `Follow @lootbazaarindiaofficial for daily loot deals! 🔥\n\n` +
-         `#LootBazaar #PriceDrop #DealsIndia #ReelsIndia #OnlineShopping #LootOffers #TrendingReels #BudgetFinds`;
+         `💸 Today's Loot Price: ₹${deal.price} (Actual MRP: ₹${deal.originalPrice})\n` +
+         `🏪 Platform: ${deal.store}\n\n` +
+         `🛒 HOW TO BUY IN 5 SECONDS:\n` +
+         `1️⃣ Click the link in our Profile BIO 🔗\n` +
+         `2️⃣ Or search "@LootBazaarOfficialIn" on Telegram for 1-click buy buttons!\n\n` +
+         `📌 Save this Reel before the offer expires & follow @lootbazaarindiaofficial for daily ${seo.niche}!\n\n` +
+         `${seo.hashtags}`;
 }
 
 function generateReelVideo(deal, outPath) {
