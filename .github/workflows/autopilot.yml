@@ -16,12 +16,17 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
+
+      - name: Install FFmpeg & Python Reel Dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-pil python3-requests fonts-dejavu-core
 
       - name: Install Dependencies
         run: npm install axios dotenv
 
-      - name: Post Fresh Deal to Telegram Channel, Facebook & Instagram
+      - name: Post Fresh Deal to Telegram, Facebook Reels & Instagram Reels
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}

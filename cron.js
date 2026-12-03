@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import axios from 'axios';
+import fs from 'fs';
+import path from 'path';
+import { execFileSync } from 'child_process';
+import { fileURLToPath } from 'url';
 
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const token = process.env.TELEGRAM_BOT_TOKEN;
 const channelId = process.env.TELEGRAM_CHANNEL_ID;
 const earnkaroUserId = process.env.EARNKARO_USER_ID || '1107065';
@@ -14,64 +19,98 @@ if (!token || !channelId) {
 const TELEGRAM_API = `https://api.telegram.org/bot${token}`;
 
 const DEAL_FEEDS = [
-  'https://earnkaro.com/top-selling-products/today-best-deals',
   'https://earnkaro.com/product/electronics',
+  'https://earnkaro.com/product/accessories',
+  'https://earnkaro.com/product/bags-luggage',
+  'https://earnkaro.com/product/men-footwear',
+  'https://earnkaro.com/product/women-footwear',
+  'https://earnkaro.com/product/home-kitchen',
   'https://earnkaro.com/product/men-fashion',
   'https://earnkaro.com/product/women-fashion',
   'https://earnkaro.com/product/beauty',
-  'https://earnkaro.com/product/home-kitchen'
+  'https://earnkaro.com/product/health-personal-care',
 ];
 
-/**
- * 4 Dynamic Psychological Deal Hooks with Verified Price Drops
- */
+function cleanMarkdownText(str) {
+  return String(str || '').replace(/[*_`[\]]/g, '').trim();
+}
+
+function normalizeTitleKey(title) {
+  return String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 40);
+}
+
+function cleanStoreName(merchant, brand) {
+  const raw = (merchant || '').trim();
+  const map = [
+    [/myntra/i, 'Myntra'],
+    [/ajio/i, 'AJIO'],
+    [/flipkart/i, 'Flipkart'],
+    [/amazon/i, 'Amazon'],
+    [/tata\s*cliq/i, 'Tata CLiQ'],
+    [/nykaa/i, 'Nykaa'],
+    [/meesho/i, 'Meesho'],
+    [/mamaearth/i, 'Mamaearth'],
+    [/boat/i, 'boAt'],
+    [/bellavita/i, 'Bella Vita'],
+  ];
+  for (const [pattern, clean] of map) {
+    if (pattern.test(raw)) return clean;
+  }
+  if (raw) return raw.replace(/\s+(new|direct|store\s*\d*)$/i, '').trim();
+  return (brand || 'Verified Store').trim();
+}
+
+function isBannerPlaceholder(itemId, title, original, current) {
+  if ((itemId || '').toLowerCase().includes('catcard')) return true;
+  if (original === 100 && current === 50) return true;
+  if (/^(flat|upto|min)\s+\d+%?\s+off\s+on|\bunder\s+rs\.?\s*\d+|\bstarting\s+from\s+rs|\bbuy\s+any\s+\d/i.test(title || '')) {
+    return true;
+  }
+  return false;
+}
+
 const TEMPLATES = [
-  // 1. Extreme Price Drop / Steal Hook
   (d) => `🚨 *BIGGEST PRICE DROP ALERT!* 🚨\n\n` +
-         `💥 *${d.title}*\n\n` +
-         `💰 *Steal Deal:* ₹${d.price} ~₹${d.originalPrice}~ ${d.discount ? `(${d.discount}% OFF 🔥)` : ''}\n` +
-         `🛍️ *Platform:* ${d.store}\n` +
+         `💥 *${cleanMarkdownText(d.title)}*\n\n` +
+         `💰 *Steal Deal:* ₹${d.price} ~₹${d.originalPrice}~ (${d.discount}% OFF 🔥)\n` +
+         `🛍️ *Platform:* ${cleanMarkdownText(d.store)}\n` +
          `📉 *Status:* Heavy Price Crash Verified!\n` +
          `⏳ *Deal Alert:* Stock khatam hone se pehle grab karo!\n\n` +
          `🛒 *Direct Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
          `━━━━━━━━━━━━━━\n` +
-         `🔔 Join @LootBazaarOfficialIn for Lightning Fast Deals!\n\n` +
-         `#PriceDrop #StealDeal #FlashSale #OnlineShopping`,
+         `🔔 Join @LootBazaarOfficialIn for Lightning Fast Deals!\n` +
+         `#PriceDrop #StealDeal #FlashSale`,
 
-  // 2. Huge Discount / Secret Loot Hook
-  (d) => `🔥 *MEGA 60%-90% LOOT LIVE!* 🔥\n\n` +
-         `📦 *Product:* ${d.title}\n\n` +
+  (d) => `🔥 *MEGA ${d.discount}% OFF LOOT LIVE!* 🔥\n\n` +
+         `📦 *Product:* ${cleanMarkdownText(d.title)}\n\n` +
          `💵 *Grab at just:* ₹${d.price} Only! ~₹${d.originalPrice}~ 😱\n` +
          `🎯 *Direct Savings:* Flat ${d.discount}% Discount\n` +
-         `🏪 *Store:* ${d.store}\n` +
+         `🏪 *Store:* ${cleanMarkdownText(d.store)}\n` +
          `🏃‍♂️ *Hurry up:* Price kisi bhi time badh sakta hai!\n\n` +
          `👉 *Buy Online:* [CLICK HERE TO ORDER](${d.affiliateUrl})\n\n` +
          `━━━━━━━━━━━━━━\n` +
-         `🔔 Join @LootBazaarOfficialIn for Non-Stop Loots!\n\n` +
-         `#LootOffer #MegaDiscount #AmazonDeals #FlipkartLoot`,
+         `🔔 Join @LootBazaarOfficialIn for Non-Stop Loots!\n` +
+         `#LootOffer #MegaDiscount #DealsIndia`,
 
-  // 3. Limited Stock / Fast Selling Hook
   (d) => `⚡ *LIMITED TIME PRICE CRASH!* ⚡\n\n` +
-         `🎯 *${d.title}*\n\n` +
+         `🎯 *${cleanMarkdownText(d.title)}*\n\n` +
          `🏷️ *Deal Price:* ₹${d.price} ~₹${d.originalPrice}~ (${d.discount}% OFF)\n` +
-         `🛒 *Store:* ${d.store}\n` +
+         `🛒 *Store:* ${cleanMarkdownText(d.store)}\n` +
          `⚠️ *Warning:* High Demand Item - Fast selling out!\n\n` +
          `📦 *Order Link:* [TAP HERE TO GRAB NOW](${d.affiliateUrl})\n\n` +
          `━━━━━━━━━━━━━━\n` +
-         `🔔 Daily Verified Price Drops @LootBazaarOfficialIn\n\n` +
-         `#FlashDeals #LimitedOffer #ShopNow #BestPrice`,
+         `🔔 Daily Verified Price Drops @LootBazaarOfficialIn\n` +
+         `#FlashDeals #LimitedOffer #BestPrice`,
 
-  // 4. Insider Tip / Unbelievable Deal Hook
   (d) => `😱 *UNBELIEVABLE PRICE DROP RECORDED!* 😱\n\n` +
-         `🛍️ *Deal:* ${d.title}\n\n` +
-         `💸 *Lowest Price:* ₹${d.price} (Original MRP: ₹${d.originalPrice})\n` +
+         `🛍️ *Deal:* ${cleanMarkdownText(d.title)}\n\n` +
+         `💸 *Lowest Price:* ₹${d.price} (MRP: ₹${d.originalPrice})\n` +
          `📉 *Discount:* Flat ${d.discount}% OFF Applied!\n` +
-         `🏪 *Verified on:* ${d.store}\n` +
-         `✨ *Pro Tip:* Aise price drops saal me ek-do baar hi aate hain!\n\n` +
+         `🏪 *Verified on:* ${cleanMarkdownText(d.store)}\n\n` +
          `🔗 *Instant Buy Link:* [CLICK HERE TO BUY](${d.affiliateUrl})\n\n` +
          `━━━━━━━━━━━━━━\n` +
-         `🔔 Join @LootBazaarOfficialIn for Verified Lowest Prices!\n\n` +
-         `#PriceCrash #StealOffer #ShoppingIndia #LootDeals`
+         `🔔 Join @LootBazaarOfficialIn for Verified Lowest Prices!\n` +
+         `#PriceCrash #StealOffer #LootDeals`
 ];
 
 export function formatLootPost(deal) {
@@ -105,219 +144,351 @@ export function convertToAffiliateLink(rawUrl) {
     }
   }
 
+  if (lower.includes('trackingv3.linkredirect.in')) {
+    try {
+      const u = new URL(rawUrl);
+      u.searchParams.set('id', earnkaroUserId);
+      return u.toString();
+    } catch {
+      return rawUrl.includes('id=')
+        ? rawUrl.replace(/id=[^&]*/, `id=${earnkaroUserId}`)
+        : `${rawUrl}${rawUrl.includes('?') ? '&' : '?'}id=${earnkaroUserId}`;
+    }
+  }
+
   let retailerId = '2468';
   if (lower.includes('ajio') || lower.includes('ajiio.')) retailerId = '3178';
   const encoded = encodeURIComponent(rawUrl);
   return `https://trackingv3.linkredirect.in/visitretailer/${retailerId}?id=${earnkaroUserId}&url=${encoded}`;
 }
 
-async function sendTelegramPost(photoUrl, caption) {
+async function getRecentlyPostedKeys() {
+  const igUserId = process.env.INSTAGRAM_BUSINESS_ID;
+  const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
+  const keys = new Set();
+  if (!igUserId || !pageToken) return keys;
+
   try {
-    if (photoUrl) {
+    const res = await axios.get(`https://graph.facebook.com/v22.0/${igUserId}/media`, {
+      params: { fields: 'caption', limit: 25, access_token: pageToken },
+      timeout: 8000,
+    });
+    for (const post of res.data?.data || []) {
+      const cap = post.caption || '';
+      for (const line of cap.split('\n')) {
+        const cleaned = line.replace(/^[^a-zA-Z0-9]+/, '').trim();
+        if (cleaned.length > 10 && !cleaned.startsWith('BIG PRICE') && !cleaned.startsWith('Deal Price')) {
+          keys.add(normalizeTitleKey(cleaned));
+        }
+      }
+    }
+  } catch (err) {
+    console.log("Dedup check skipped:", err.message);
+  }
+  return keys;
+}
+
+async function sendTelegramPost(deal, caption) {
+  const replyMarkup = {
+    inline_keyboard: [
+      [{ text: `🛒 GRAB DEAL (${deal.discount}% OFF - ₹${deal.price}) 👉`, url: deal.affiliateUrl }],
+      [{ text: `⚡ Share Loot`, url: `https://t.me/share/url?url=https://t.me/LootBazaarOfficialIn&text=${encodeURIComponent(`🔥 ${deal.title} at ₹${deal.price} (${deal.discount}% OFF)!`)}` }],
+    ],
+  };
+
+  try {
+    if (deal.imageUrl) {
       await axios.post(`${TELEGRAM_API}/sendPhoto`, {
         chat_id: channelId,
-        photo: photoUrl,
-        caption: caption,
-        parse_mode: 'Markdown'
+        photo: deal.imageUrl,
+        caption,
+        parse_mode: 'Markdown',
+        reply_markup: replyMarkup,
       });
       return;
     }
   } catch (err) {
-    console.log("Photo send fallback to text...");
+    console.log("Telegram photo send fallback to text:", err.response?.data?.description || err.message);
   }
 
   await axios.post(`${TELEGRAM_API}/sendMessage`, {
     chat_id: channelId,
     text: caption,
     parse_mode: 'Markdown',
-    link_preview_options: { is_disabled: true }
+    link_preview_options: { is_disabled: true },
+    reply_markup: replyMarkup,
   });
 }
 
-function formatFacebookPost(deal) {
-  return `🚨 BIG PRICE CRASH (${deal.discount}% OFF)! 🚨\n\n` +
+function formatFacebookCaption(deal) {
+  return `🚨 ${deal.discount}% OFF PRICE CRASH! 🚨\n\n` +
          `🛍️ ${deal.title}\n` +
          `💰 Deal Price: ₹${deal.price} (MRP: ₹${deal.originalPrice})\n` +
          `🏪 Store: ${deal.store}\n\n` +
-         `🛒 BUY HERE: ${deal.affiliateUrl}\n\n` +
-         `🔔 Join @LootBazaarOfficialIn on Telegram for 24x7 Loot Alerts!\n` +
-         `#LootBazaar #PriceDrop #DealsIndia #OnlineShopping`;
+         `🛒 BUY NOW: ${deal.affiliateUrl}\n\n` +
+         `🔔 Daily 70-90% OFF Loots 👉 https://t.me/LootBazaarOfficialIn\n` +
+         `#LootBazaar #PriceDrop #DealsIndia #ReelsIndia #ShoppingDeals`;
 }
 
-function formatInstagramPost(deal) {
-  return `🚨 BIG PRICE CRASH (${deal.discount}% OFF)! 🚨\n\n` +
+function formatInstagramCaption(deal) {
+  return `🚨 ${deal.discount}% OFF PRICE CRASH! 🚨\n\n` +
          `🛍️ ${deal.title}\n` +
-         `💰 Deal Price: ₹${deal.price} ~₹${deal.originalPrice}~\n` +
+         `💰 Deal Price: ₹${deal.price} (MRP: ₹${deal.originalPrice})\n` +
          `🏪 Store: ${deal.store}\n\n` +
-         `🛒 KHARIDNE KE LIYE:\n` +
-         `👉 Profile Bio me Link par tap karein!\n` +
-         `👉 Ya Telegram join karein: @LootBazaarOfficialIn\n\n` +
-         `#LootBazaar #PriceDrop #DealsIndia #AmazonDeals #FlipkartLoot #OnlineShopping`;
+         `🛒 HOW TO BUY?\n` +
+         `1️⃣ Profile BIO me Telegram Link par tap karein\n` +
+         `2️⃣ Ya search karein Telegram par: @LootBazaarOfficialIn\n\n` +
+         `Follow @lootbazaarindiaofficial for daily loot deals! 🔥\n\n` +
+         `#LootBazaar #PriceDrop #DealsIndia #ReelsIndia #OnlineShopping #LootOffers #TrendingReels #BudgetFinds`;
 }
 
-async function sendFacebookPost(photoUrl, deal) {
+function generateReelVideo(deal, outPath) {
+  try {
+    execFileSync('python3', [
+      path.join(__dirname, 'reel_maker.py'),
+      '--title', deal.title,
+      '--price', String(deal.price),
+      '--original-price', String(deal.originalPrice),
+      '--discount', String(deal.discount),
+      '--store', deal.store,
+      '--image-url', deal.imageUrl || '',
+      '--out', outPath,
+    ], { stdio: 'inherit', timeout: 60000 });
+    return fs.existsSync(outPath);
+  } catch (err) {
+    console.error("Reel generator error:", err.message);
+    return false;
+  }
+}
+
+async function sendFacebookPost(deal, reelPath) {
   const pageId = process.env.FACEBOOK_PAGE_ID;
   const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
-  if (!pageId || !pageToken) {
-    console.log("Facebook credentials not configured, skipping Facebook post.");
-    return;
+  if (!pageId || !pageToken) return;
+
+  const caption = formatFacebookCaption(deal);
+
+  // 1. Try Publishing as Facebook Reel (highest organic reach!)
+  if (reelPath && fs.existsSync(reelPath)) {
+    try {
+      const videoBuf = fs.readFileSync(reelPath);
+      const initRes = await axios.post(`https://graph.facebook.com/v22.0/${pageId}/video_reels`, {
+        upload_phase: 'start',
+        access_token: pageToken,
+      });
+      const { video_id, upload_url } = initRes.data;
+
+      await axios.post(upload_url, videoBuf, {
+        headers: {
+          Authorization: `OAuth ${pageToken}`,
+          offset: '0',
+          file_size: String(videoBuf.length),
+          'Content-Type': 'application/octet-stream',
+        },
+        maxBodyLength: Infinity,
+      });
+
+      await axios.post(`https://graph.facebook.com/v22.0/${pageId}/video_reels`, {
+        upload_phase: 'finish',
+        video_id,
+        video_state: 'PUBLISHED',
+        description: caption,
+        access_token: pageToken,
+      });
+      console.log("✅ Successfully posted Reel to Facebook Page!");
+      return;
+    } catch (err) {
+      console.log("Facebook Reel failed, falling back to Photo/Feed:", err.response?.data?.error?.message || err.message);
+    }
+  }
+
+  // 2. Fallback: Photo Post -> Text Feed Post
+  try {
+    if (deal.imageUrl) {
+      await axios.post(`https://graph.facebook.com/v22.0/${pageId}/photos`, {
+        url: deal.imageUrl,
+        caption,
+        access_token: pageToken,
+      });
+      console.log("✅ Successfully posted Photo to Facebook Page!");
+      return;
+    }
+  } catch (err) {
+    console.log("Facebook Photo failed, falling back to text feed:", err.response?.data?.error?.message || err.message);
   }
 
   try {
-    const postText = formatFacebookPost(deal);
-
-    if (photoUrl) {
-      await axios.post(`https://graph.facebook.com/v22.0/${pageId}/photos`, {
-        url: photoUrl,
-        caption: postText,
-        access_token: pageToken
-      });
-    } else {
-      await axios.post(`https://graph.facebook.com/v22.0/${pageId}/feed`, {
-        message: postText,
-        access_token: pageToken
-      });
-    }
-    console.log("✅ Successfully posted deal to Facebook Page!");
+    await axios.post(`https://graph.facebook.com/v22.0/${pageId}/feed`, {
+      message: caption,
+      access_token: pageToken,
+    });
+    console.log("✅ Successfully posted Text Deal to Facebook Page!");
   } catch (err) {
     console.error("Facebook Post Error:", err.response?.data?.error?.message || err.message);
   }
 }
 
-async function sendInstagramPost(photoUrl, deal) {
+async function sendInstagramPost(deal, reelPath) {
   const igUserId = process.env.INSTAGRAM_BUSINESS_ID;
   const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
-  if (!igUserId || !pageToken || !photoUrl) {
-    console.log("Instagram credentials or image not provided, skipping Instagram post.");
-    return;
-  }
+  if (!igUserId || !pageToken) return;
 
-  try {
-    const igText = formatInstagramPost(deal);
+  const caption = formatInstagramCaption(deal);
 
-    // 1. Create IG Container
-    const containerRes = await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media`, {
-      image_url: photoUrl,
-      caption: igText,
-      access_token: pageToken
-    });
+  // 1. Try Publishing as Instagram Reel (primary growth engine!)
+  if (reelPath && fs.existsSync(reelPath)) {
+    try {
+      const videoBuf = fs.readFileSync(reelPath);
+      const initRes = await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media`, {
+        media_type: 'REELS',
+        upload_type: 'resumable',
+        caption,
+        share_to_feed: true,
+        access_token: pageToken,
+      });
+      const { id: creationId, uri } = initRes.data;
 
-    const creationId = containerRes.data?.id;
-    if (creationId) {
-      await new Promise(r => setTimeout(r, 3000));
+      await axios.post(uri, videoBuf, {
+        headers: {
+          Authorization: `OAuth ${pageToken}`,
+          offset: '0',
+          file_size: String(videoBuf.length),
+          'Content-Type': 'application/octet-stream',
+        },
+        maxBodyLength: Infinity,
+      });
+
+      for (let i = 0; i < 15; i++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const st = await axios.get(`https://graph.facebook.com/v22.0/${creationId}`, {
+          params: { fields: 'status_code', access_token: pageToken },
+        });
+        if (st.data?.status_code === 'FINISHED') break;
+        if (st.data?.status_code === 'ERROR') throw new Error('IG Reel processing error');
+      }
 
       await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media_publish`, {
         creation_id: creationId,
-        access_token: pageToken
+        access_token: pageToken,
       });
-      console.log("✅ Successfully posted deal to Instagram!");
+      console.log("✅ Successfully posted Reel to Instagram!");
+      return;
+    } catch (err) {
+      console.log("Instagram Reel failed, falling back to photo:", err.response?.data?.error?.message || err.message);
+    }
+  }
+
+  // 2. Fallback: Static Photo
+  if (!deal.imageUrl) return;
+  try {
+    const containerRes = await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media`, {
+      image_url: deal.imageUrl,
+      caption,
+      access_token: pageToken,
+    });
+    const creationId = containerRes.data?.id;
+    if (creationId) {
+      await new Promise((r) => setTimeout(r, 3000));
+      await axios.post(`https://graph.facebook.com/v22.0/${igUserId}/media_publish`, {
+        creation_id: creationId,
+        access_token: pageToken,
+      });
+      console.log("✅ Successfully posted Photo to Instagram!");
     }
   } catch (err) {
     console.error("Instagram Post Error:", err.response?.data?.error?.message || err.message);
   }
 }
 
-async function run() {
-  const targetCategoryUrl = DEAL_FEEDS[Math.floor(Math.random() * DEAL_FEEDS.length)];
-  console.log("Checking feed for verified price drops:", targetCategoryUrl);
-
-  const res = await axios.get(targetCategoryUrl, {
+async function fetchFeedDeals(feedUrl) {
+  const res = await axios.get(feedUrl, {
     headers: {
-      'Cookie': 'customerType=existing; X-PPS-Status=signed; RID=1107065',
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-    }
+      Cookie: 'customerType=existing; X-PPS-Status=signed; RID=1107065',
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    },
+    timeout: 12000,
   });
 
   const match = res.data.match(/id="__NEXT_DATA__"[^>]*>([^<]+)<\/script>/);
-  if (!match) return;
+  if (!match) return [];
 
   const json = JSON.parse(match[1]);
   const items = json?.props?.pageProps?.data || [];
-  if (items.length === 0) return;
-
-  // STRICT PRICE DROP FILTER:
-  // Only select deals having real price drop (minimum 50% up to 90% discount!)
-  const priceDropDeals = [];
+  const qualified = [];
 
   for (const item of items) {
     const attr = item.attributes;
-    if (!attr) continue;
+    if (!attr || !attr.name || !attr.image_url || !attr.cashback_url) continue;
 
-    const priceObj = attr.price;
-    const catPrice = attr.category_price_starting_from;
-    
-    let original = priceObj?.original_price ? Math.round(parseFloat(priceObj.original_price)) : null;
-    let current = priceObj?.discounted_price ? Math.round(parseFloat(priceObj.discounted_price)) : (catPrice ? Math.round(parseFloat(catPrice)) : null);
-    let discount = priceObj?.discount_percentage ? Math.round(parseFloat(priceObj.discount_percentage)) : null;
-
-    if (!discount && original && current && original > current) {
+    const priceObj = attr.price || {};
+    const original = priceObj.original_price ? Math.round(parseFloat(priceObj.original_price)) : 0;
+    const current = priceObj.discounted_price ? Math.round(parseFloat(priceObj.discounted_price)) : 0;
+    let discount = priceObj.discount_percentage ? Math.round(parseFloat(priceObj.discount_percentage)) : 0;
+    if (!discount && original > current && current > 0) {
       discount = Math.round(((original - current) / original) * 100);
     }
 
-    // Filter: Minimum 50% discount to qualify as a REAL PRICE DROP
-    if (discount && discount >= 50 && current) {
-      priceDropDeals.push({
-        title: attr.name,
-        price: current,
-        originalPrice: original || Math.round(current * 2.5),
-        discount: discount,
-        store: attr.merchant_name || attr.brand || "Top Verified Store",
-        imageUrl: attr.image_url,
-        cashback_url: attr.cashback_url
-      });
-    }
+    if (isBannerPlaceholder(item.id, attr.name, original, current)) continue;
+    if (current < 99 || original <= current || discount < 45) continue;
+
+    qualified.push({
+      id: item.id,
+      title: attr.name.trim(),
+      price: current,
+      originalPrice: original,
+      discount,
+      store: cleanStoreName(attr.merchant_name, attr.brand),
+      imageUrl: attr.image_url,
+      cashback_url: attr.cashback_url,
+    });
   }
-
-  console.log(`Found ${priceDropDeals.length} qualified price-drop deals with >= 50% discount!`);
-
-  let selectedDeal = null;
-  if (priceDropDeals.length > 0) {
-    // Pick highest discount or random from top price drops
-    selectedDeal = priceDropDeals[Math.floor(Math.random() * priceDropDeals.length)];
-  } else {
-    // Fallback to top item
-    const fallback = items[0].attributes;
-    selectedDeal = {
-      title: fallback.name,
-      price: fallback.category_price_starting_from || "199",
-      originalPrice: "999",
-      discount: "80",
-      store: fallback.merchant_name || fallback.brand || "Top Store",
-      imageUrl: fallback.image_url,
-      cashback_url: fallback.cashback_url
-    };
-  }
-
-  let affLink = selectedDeal.cashback_url;
-  const storeName = selectedDeal.store.toLowerCase();
-  if (storeName.includes('amazon') || affLink.includes('amazon')) {
-    affLink = convertToAffiliateLink(affLink);
-  } else {
-    if (affLink.includes('id=')) {
-      affLink = affLink.replace(/id=[^&]*/, `id=${earnkaroUserId}`);
-    } else {
-      affLink = `${affLink}${earnkaroUserId}`;
-    }
-  }
-
-  selectedDeal.affiliateUrl = affLink;
-
-  const caption = formatLootPost(selectedDeal);
-  console.log(`Posting Genuine Price Drop: ${selectedDeal.title} (${selectedDeal.discount}% OFF)`);
-  
-  // 1. Post to Telegram Channel
-  await sendTelegramPost(selectedDeal.imageUrl, caption);
-  
-  // 2. Post to Facebook Page
-  await sendFacebookPost(selectedDeal.imageUrl, selectedDeal);
-
-  // 3. Post to Instagram Business Account
-  await sendInstagramPost(selectedDeal.imageUrl, selectedDeal);
-
-  console.log("Successfully posted deal across Telegram, Facebook Page & Instagram!");
+  return qualified;
 }
 
-run().catch(err => {
+async function run() {
+  const shuffled = [...DEAL_FEEDS].sort(() => Math.random() - 0.5).slice(0, 3);
+  console.log("Scanning feeds for genuine non-duplicate price drops:", shuffled);
+
+  const [recentKeys, ...feedResults] = await Promise.all([
+    getRecentlyPostedKeys(),
+    ...shuffled.map((u) => fetchFeedDeals(u).catch(() => [])),
+  ]);
+
+  const allDeals = feedResults.flat();
+  const freshDeals = allDeals.filter((d) => !recentKeys.has(normalizeTitleKey(d.title)));
+  const pool = freshDeals.length > 0 ? freshDeals : allDeals;
+
+  if (pool.length === 0) {
+    console.log("No qualified genuine deals found in this cycle; skipping post to protect quality.");
+    return;
+  }
+
+  // Sort by highest discount first, then pick randomly from top 6 best deals for variety
+  pool.sort((a, b) => b.discount - a.discount);
+  const topCandidates = pool.slice(0, Math.min(6, pool.length));
+  const selectedDeal = topCandidates[Math.floor(Math.random() * topCandidates.length)];
+
+  selectedDeal.affiliateUrl = convertToAffiliateLink(selectedDeal.cashback_url);
+  console.log(`Posting Verified Deal: ${selectedDeal.title} | ₹${selectedDeal.price} (MRP ₹${selectedDeal.originalPrice}, ${selectedDeal.discount}% OFF) | Store: ${selectedDeal.store}`);
+
+  const caption = formatLootPost(selectedDeal);
+  const reelPath = path.join(__dirname, 'deal_reel.mp4');
+
+  try {
+    await sendTelegramPost(selectedDeal, caption);
+    console.log("✅ Successfully posted deal to Telegram!");
+
+    const hasReel = generateReelVideo(selectedDeal, reelPath);
+    await sendFacebookPost(selectedDeal, hasReel ? reelPath : null);
+    await sendInstagramPost(selectedDeal, hasReel ? reelPath : null);
+  } finally {
+    if (fs.existsSync(reelPath)) {
+      fs.unlinkSync(reelPath);
+    }
+  }
+}
+
+run().catch((err) => {
   console.error("Cron Error:", err.message);
   process.exit(1);
 });
