@@ -238,6 +238,81 @@ def build_slides(title, price, original_price, discount, store, product_img, sli
     s2.save(slide2_path, quality=95)
 
 
+def build_finance_slides(title, badge, points, slide1_path, slide2_path):
+    f_brand = load_font(40, bold=True)
+    f_hook = load_font(66, bold=True)
+    f_badge = load_font(54, bold=True)
+    f_title = load_font(48, bold=True)
+    f_point = load_font(38, bold=True)
+    f_cta_hdr = load_font(42, bold=True)
+    f_cta = load_font(36, bold=True)
+
+    clean_title = clean_text(title)
+    wrapped_title = textwrap.wrap(clean_title, width=26)[:2]
+    clean_badge = clean_text(badge or "VERIFIED OFFER").upper()
+    clean_points = [clean_text(p) for p in (points or []) if clean_text(p)][:3]
+
+    # ---------------- SLIDE 1: HOOK + OFFER HIGHLIGHTS ----------------
+    s1 = make_gradient_bg((6, 78, 59), (15, 23, 42))
+    d1 = ImageDraw.Draw(s1)
+
+    d1.rounded_rectangle([210, 75, W - 210, 148], radius=36, fill=(250, 204, 21))
+    draw_centered_text(d1, 89, "LOOT BAZAAR FINTECH", f_brand, fill=(15, 23, 42))
+
+    draw_centered_text(d1, 190, "SMART MONEY HACK!", f_hook, fill=(250, 204, 21))
+
+    d1.rounded_rectangle([200, 290, W - 200, 376], radius=42, fill=(22, 163, 74), outline=(134, 239, 172), width=4)
+    draw_centered_text(d1, 304, clean_badge, f_badge, fill=(255, 255, 255))
+
+    # Main Showcase Card
+    d1.rounded_rectangle([90, 440, W - 90, 1390], radius=44, fill=(15, 23, 42), outline=(250, 204, 21), width=5)
+    ty = 505
+    for line in wrapped_title:
+        ty += draw_centered_text(d1, ty, line, f_title, fill=(255, 255, 255)) + 16
+
+    py = 700
+    for idx, pt in enumerate(clean_points):
+        d1.rounded_rectangle([140, py, W - 140, py + 150], radius=28, fill=(30, 41, 59), outline=(74, 222, 128), width=3)
+        pt_lines = textwrap.wrap(f"{idx + 1}. {pt}", width=30)[:2]
+        line_y = py + (48 if len(pt_lines) == 1 else 26)
+        for pl in pt_lines:
+            line_y += draw_centered_text(d1, line_y, pl, f_point, fill=(241, 245, 249)) + 10
+        py += 185
+
+    d1.rounded_rectangle([160, 1475, W - 160, 1615], radius=36, fill=(245, 158, 11))
+    draw_centered_text(d1, 1515, "100% PAPERLESS ONLINE KYC", f_cta_hdr, fill=(15, 23, 42))
+    draw_centered_text(d1, 1710, "Check Eligibility Steps Next ->", f_cta, fill=(226, 232, 240))
+    s1.save(slide1_path, quality=95)
+
+    # ---------------- SLIDE 2: ELIGIBILITY + BIO/TELEGRAM FUNNEL ----------------
+    s2 = make_gradient_bg((15, 23, 42), (30, 58, 138))
+    d2 = ImageDraw.Draw(s2)
+
+    d2.rounded_rectangle([210, 75, W - 210, 148], radius=36, fill=(250, 204, 21))
+    draw_centered_text(d2, 89, "LOOT BAZAAR FINTECH", f_brand, fill=(15, 23, 42))
+
+    ty2 = 230
+    for line in wrapped_title:
+        ty2 += draw_centered_text(d2, ty2, line, f_title, fill=(255, 255, 255)) + 16
+
+    d2.rounded_rectangle([110, 420, W - 110, 860], radius=40, fill=(20, 83, 45), outline=(74, 222, 128), width=5)
+    draw_centered_text(d2, 460, "WHY THIS IS TRENDING:", f_cta_hdr, fill=(250, 204, 21))
+    cy = 550
+    for pt in clean_points:
+        for pl in textwrap.wrap(f"+ {pt}", width=34)[:1]:
+            cy += draw_centered_text(d2, cy, pl, f_cta, fill=(255, 255, 255)) + 36
+
+    d2.rounded_rectangle([90, 940, W - 90, 1590], radius=42, fill=(15, 23, 42), outline=(250, 204, 21), width=5)
+    draw_centered_text(d2, 990, "HOW TO APPLY IN 60 SECONDS?", f_cta_hdr, fill=(250, 204, 21))
+    draw_centered_text(d2, 1095, "1. Comment 'CARD' or Tap BIO Link", f_cta, fill=(255, 255, 255))
+    draw_centered_text(d2, 1185, "2. Open FreeJobDekho.in/finance", f_cta, fill=(74, 222, 128))
+    draw_centered_text(d2, 1275, "3. Or Join @LootBazaarOfficialIn", f_cta, fill=(56, 189, 248))
+    draw_centered_text(d2, 1390, "Keep PAN + Aadhaar Ready for Video KYC", f_point, fill=(226, 232, 240))
+    draw_centered_text(d2, 1480, "SAVE & SHARE WITH FRIENDS!", f_cta_hdr, fill=(250, 204, 21))
+
+    s2.save(slide2_path, quality=95)
+
+
 def assemble_reel(slide1_path, slide2_path, out_mp4):
     has_bgm = os.path.exists(DEFAULT_BGM)
     # 3.2s Slide 1 + 3.8s Slide 2 with 0.5s crossfade -> 6.5s crisp 30fps Reel
@@ -274,29 +349,36 @@ def assemble_reel(slide1_path, slide2_path, out_mp4):
 
 def main():
     parser = argparse.ArgumentParser(description="Generate 9:16 Loot Bazaar Reel MP4")
+    parser.add_argument("--mode", choices=["deal", "finance"], default="deal")
     parser.add_argument("--title", required=True)
-    parser.add_argument("--price", required=True)
-    parser.add_argument("--original-price", required=True)
-    parser.add_argument("--discount", required=True)
-    parser.add_argument("--store", required=True)
+    parser.add_argument("--price", default="0")
+    parser.add_argument("--original-price", default="0")
+    parser.add_argument("--discount", default="0")
+    parser.add_argument("--store", default="Verified Partner")
+    parser.add_argument("--badge", default="VERIFIED OFFER")
+    parser.add_argument("--points", default="")
     parser.add_argument("--image-url", default="")
     parser.add_argument("--out", default=os.path.join(BASE_DIR, "deal_reel.mp4"))
     args = parser.parse_args()
 
-    product_img = download_product_image(args.image_url)
     with tempfile.TemporaryDirectory() as tmp:
         s1 = os.path.join(tmp, "slide1.png")
         s2 = os.path.join(tmp, "slide2.png")
-        build_slides(
-            args.title,
-            args.price,
-            args.original_price,
-            args.discount,
-            args.store,
-            product_img,
-            s1,
-            s2,
-        )
+        if args.mode == "finance":
+            pts = [p.strip() for p in args.points.split("|") if p.strip()]
+            build_finance_slides(args.title, args.badge, pts, s1, s2)
+        else:
+            product_img = download_product_image(args.image_url)
+            build_slides(
+                args.title,
+                args.price,
+                args.original_price,
+                args.discount,
+                args.store,
+                product_img,
+                s1,
+                s2,
+            )
         assemble_reel(s1, s2, args.out)
 
     size_kb = round(os.path.getsize(args.out) / 1024, 1)

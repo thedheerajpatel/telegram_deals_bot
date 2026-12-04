@@ -17,6 +17,8 @@ if (!token || !channelId) {
 }
 
 const TELEGRAM_API = `https://api.telegram.org/bot${token}`;
+const FINANCE_FINDER_URL = 'https://freejobdekho.in/finance/';
+const FINANCE_IST_HOURS = [10, 14, 19]; // 10 AM, 2 PM, 7 PM IST daily spotlight slots
 
 const DEAL_FEEDS = [
   'https://earnkaro.com/product/electronics',
@@ -189,12 +191,18 @@ async function getRecentlyPostedKeys() {
 }
 
 async function sendTelegramPost(deal, caption) {
-  const replyMarkup = {
-    inline_keyboard: [
-      [{ text: `🛒 GRAB DEAL (${deal.discount}% OFF - ₹${deal.price}) 👉`, url: deal.affiliateUrl }],
-      [{ text: `⚡ Share Loot`, url: `https://t.me/share/url?url=https://t.me/LootBazaarOfficialIn&text=${encodeURIComponent(`🔥 ${deal.title} at ₹${deal.price} (${deal.discount}% OFF)!`)}` }],
-    ],
-  };
+  const inlineKeyboard = [
+    [{ text: `🛒 GRAB DEAL (${deal.discount}% OFF - ₹${deal.price}) 👉`, url: deal.affiliateUrl }],
+  ];
+  if (deal.price >= 999) {
+    inlineKeyboard.push([
+      { text: `🛡️ No-CIBIL Card & ₹0-Balance Account`, url: `${FINANCE_FINDER_URL}?offer=fd-backed-no-cibil-card&need=no-cibil` },
+    ]);
+  }
+  inlineKeyboard.push([
+    { text: `⚡ Share Loot`, url: `https://t.me/share/url?url=https://t.me/LootBazaarOfficialIn&text=${encodeURIComponent(`🔥 ${deal.title} at ₹${deal.price} (${deal.discount}% OFF)!`)}` },
+  ]);
+  const replyMarkup = { inline_keyboard: inlineKeyboard };
 
   try {
     if (deal.imageUrl) {
@@ -327,12 +335,30 @@ function generateReelVideo(deal, outPath) {
   }
 }
 
-async function sendFacebookPost(deal, reelPath) {
+function generateFinanceReelVideo(offer, outPath) {
+  try {
+    const points = [offer.benefit1, offer.benefit2, offer.benefit3].filter(Boolean).join('|');
+    execFileSync('python3', [
+      path.join(__dirname, 'reel_maker.py'),
+      '--mode', 'finance',
+      '--title', offer.headline,
+      '--badge', offer.badge || 'VERIFIED OFFER',
+      '--points', points,
+      '--out', outPath,
+    ], { stdio: 'inherit', timeout: 60000 });
+    return fs.existsSync(outPath);
+  } catch (err) {
+    console.error("Finance reel generator error:", err.message);
+    return false;
+  }
+}
+
+async function sendFacebookPost(deal, reelPath, customCaption = null) {
   const pageId = process.env.FACEBOOK_PAGE_ID;
   const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
   if (!pageId || !pageToken) return;
 
-  const caption = formatFacebookCaption(deal);
+  const caption = customCaption || formatFacebookCaption(deal);
 
   // 1. Try Publishing as Facebook Reel (highest organic reach!)
   if (reelPath && fs.existsSync(reelPath)) {
@@ -394,12 +420,12 @@ async function sendFacebookPost(deal, reelPath) {
   }
 }
 
-async function sendInstagramPost(deal, reelPath) {
+async function sendInstagramPost(deal, reelPath, customCaption = null) {
   const igUserId = process.env.INSTAGRAM_BUSINESS_ID;
   const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
   if (!igUserId || !pageToken) return;
 
-  const caption = formatInstagramCaption(deal);
+  const caption = customCaption || formatInstagramCaption(deal);
 
   // 1. Try Publishing as Instagram Reel (primary growth engine!)
   if (reelPath && fs.existsSync(reelPath)) {
@@ -511,7 +537,116 @@ async function fetchFeedDeals(feedUrl) {
   return qualified;
 }
 
+function getIstTimeInfo(nowMs = Date.now()) {
+  const istDate = new Date(nowMs + 5.5 * 60 * 60 * 1000);
+  return {
+    istHour: istDate.getUTCHours(),
+    istMin: istDate.getUTCMinutes(),
+    istDay: istDate.getUTCDate(),
+  };
+}
+
+function loadFinanceOffers() {
+  const fp = path.join(__dirname, 'finance_offers.json');
+  if (!fs.existsSync(fp)) return [];
+  return JSON.parse(fs.readFileSync(fp, 'utf-8'));
+}
+
+function resolveFinanceApplyUrl(offer) {
+  if (offer.directUrl && /^https?:\/\//i.test(offer.directUrl.trim())) {
+    return offer.directUrl.trim();
+  }
+  return offer.defaultFinderUrl || FINANCE_FINDER_URL;
+}
+
+function formatFinanceTelegramPost(offer, applyUrl) {
+  return `💳 *SMART MONEY & CARD ALERT!* 💳\n\n` +
+         `✨ *${cleanMarkdownText(offer.headline)}*\n` +
+         `${cleanMarkdownText(offer.hook)}\n\n` +
+         `✅ ${cleanMarkdownText(offer.benefit1)}\n` +
+         `✅ ${cleanMarkdownText(offer.benefit2)}\n` +
+         `✅ ${cleanMarkdownText(offer.benefit3)}\n\n` +
+         `👉 *Check Eligibility & Apply:* [${cleanMarkdownText(offer.ctaLabel)}](${applyUrl})\n` +
+         `🧮 *Compare All Cards & 0-Balance Accounts:* ${FINANCE_FINDER_URL}\n\n` +
+         `━━━━━━━━━━━━━━\n` +
+         `🔔 Join @LootBazaarOfficialIn for Verified Deals & Money Hacks!\n` +
+         `#RuPayCreditCard #ZeroBalanceAccount #LootBazaarIndia`;
+}
+
+function formatFinanceSocialCaption(offer, applyUrl, forInstagram = false) {
+  const actionLine = forInstagram
+    ? `🛒 HOW TO APPLY IN 60 SECONDS:\n1️⃣ Comment "CARD" or tap the Link in Profile BIO 🔗\n2️⃣ Or open ${FINANCE_FINDER_URL}\n3️⃣ Join @LootBazaarOfficialIn on Telegram for direct apply links!`
+    : `👉 CHECK ELIGIBILITY & APPLY: ${applyUrl}\n🧮 Compare All Options: ${FINANCE_FINDER_URL}\n⚡ Daily Deals & Money Hacks 👉 https://t.me/LootBazaarOfficialIn`;
+
+  return `${offer.hook}\n\n` +
+         `💳 ${offer.headline} (${offer.badge})\n` +
+         `✅ ${offer.benefit1}\n` +
+         `✅ ${offer.benefit2}\n` +
+         `✅ ${offer.benefit3}\n\n` +
+         `${actionLine}\n\n` +
+         `#LootBazaarIndia #CreditCardIndia #ZeroBalanceAccount #UPIRewards #PersonalFinanceIndia`;
+}
+
+async function runFinanceSpotlight(recentKeys, istInfo, dryRun = false) {
+  const offers = loadFinanceOffers();
+  if (offers.length === 0) return false;
+
+  const fresh = offers.filter((o) => !recentKeys.has(normalizeTitleKey(o.headline)));
+  const pool = fresh.length > 0 ? fresh : offers;
+  const slotIdx = (istInfo.istDay + istInfo.istHour) % pool.length;
+  const offer = pool[slotIdx];
+  const applyUrl = resolveFinanceApplyUrl(offer);
+
+  const tgCaption = formatFinanceTelegramPost(offer, applyUrl);
+  const fbCaption = formatFinanceSocialCaption(offer, applyUrl, false);
+  const igCaption = formatFinanceSocialCaption(offer, applyUrl, true);
+  const reelPath = path.join(__dirname, 'finance_reel.mp4');
+
+  console.log(`Finance Spotlight Selected: ${offer.headline} -> ${applyUrl}`);
+  const hasReel = generateFinanceReelVideo(offer, reelPath);
+
+  if (dryRun) {
+    console.log("[DRY RUN] Finance Reel generated:", hasReel, reelPath);
+    console.log("[DRY RUN] Telegram Caption:\n" + tgCaption);
+    if (fs.existsSync(reelPath)) fs.unlinkSync(reelPath);
+    return true;
+  }
+
+  try {
+    await axios.post(`${TELEGRAM_API}/sendMessage`, {
+      chat_id: channelId,
+      text: tgCaption,
+      parse_mode: 'Markdown',
+      link_preview_options: { is_disabled: true },
+      reply_markup: {
+        inline_keyboard: [
+          [{ text: `💳 ${offer.ctaLabel} 👉`, url: applyUrl }],
+          [{ text: `🧮 Open Card, Account & Loan Finder`, url: FINANCE_FINDER_URL }],
+        ],
+      },
+    });
+    console.log("✅ Successfully posted Finance Spotlight to Telegram!");
+
+    await sendFacebookPost({ imageUrl: '' }, hasReel ? reelPath : null, fbCaption);
+    await sendInstagramPost({ imageUrl: '' }, hasReel ? reelPath : null, igCaption);
+    return true;
+  } finally {
+    if (fs.existsSync(reelPath)) fs.unlinkSync(reelPath);
+  }
+}
+
 async function run() {
+  const args = new Set(process.argv.slice(2));
+  const dryRunFinance = args.has('--dry-run-finance');
+  const forceFinance = args.has('--finance') || dryRunFinance;
+  const istInfo = getIstTimeInfo();
+
+  if (forceFinance || (FINANCE_IST_HOURS.includes(istInfo.istHour) && istInfo.istMin < 30)) {
+    const recentKeys = dryRunFinance ? new Set() : await getRecentlyPostedKeys();
+    const handled = await runFinanceSpotlight(recentKeys, istInfo, dryRunFinance);
+    if (handled) return;
+  }
+
   const shuffled = [...DEAL_FEEDS].sort(() => Math.random() - 0.5).slice(0, 3);
   console.log("Scanning feeds for genuine non-duplicate price drops:", shuffled);
 
