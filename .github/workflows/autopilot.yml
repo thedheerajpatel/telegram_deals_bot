@@ -33,8 +33,9 @@ jobs:
       - name: Install Node Dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Post Fresh Deal to Telegram, Facebook Reels & Instagram Reels
+      - name: Post Fresh Deal to Telegram (Meta Automation Paused)
         env:
+          ENABLE_META_AUTOMATION: 'false'
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
           EARNKARO_USER_ID: ${{ secrets.EARNKARO_USER_ID }}

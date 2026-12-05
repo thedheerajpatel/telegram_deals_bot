@@ -10,6 +10,7 @@ const token = process.env.TELEGRAM_BOT_TOKEN;
 const channelId = process.env.TELEGRAM_CHANNEL_ID;
 const earnkaroUserId = process.env.EARNKARO_USER_ID || '1107065';
 const amazonTag = process.env.AMAZON_AFFILIATE_TAG || 'dheeraj141105-21';
+const ENABLE_META_AUTOMATION = process.env.ENABLE_META_AUTOMATION === 'true';
 
 if (!token || !channelId) {
   console.error("Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID");
@@ -165,9 +166,10 @@ export function convertToAffiliateLink(rawUrl) {
 }
 
 async function getRecentlyPostedKeys() {
+  const keys = new Set();
+  if (!ENABLE_META_AUTOMATION) return keys;
   const igUserId = process.env.INSTAGRAM_BUSINESS_ID;
   const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
-  const keys = new Set();
   if (!igUserId || !pageToken) return keys;
 
   try {
@@ -354,6 +356,10 @@ function generateFinanceReelVideo(offer, outPath) {
 }
 
 async function sendFacebookPost(deal, reelPath, customCaption = null) {
+  if (!ENABLE_META_AUTOMATION) {
+    console.log("Facebook automation paused (ENABLE_META_AUTOMATION != true); skipping.");
+    return;
+  }
   const pageId = process.env.FACEBOOK_PAGE_ID;
   const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
   if (!pageId || !pageToken) return;
@@ -421,6 +427,10 @@ async function sendFacebookPost(deal, reelPath, customCaption = null) {
 }
 
 async function sendInstagramPost(deal, reelPath, customCaption = null) {
+  if (!ENABLE_META_AUTOMATION) {
+    console.log("Instagram automation paused (ENABLE_META_AUTOMATION != true); skipping.");
+    return;
+  }
   const igUserId = process.env.INSTAGRAM_BUSINESS_ID;
   const pageToken = process.env.FACEBOOK_PAGE_TOKEN;
   if (!igUserId || !pageToken) return;
@@ -603,7 +613,7 @@ async function runFinanceSpotlight(recentKeys, istInfo, dryRun = false) {
   const reelPath = path.join(__dirname, 'finance_reel.mp4');
 
   console.log(`Finance Spotlight Selected: ${offer.headline} -> ${applyUrl}`);
-  const hasReel = generateFinanceReelVideo(offer, reelPath);
+  const hasReel = (ENABLE_META_AUTOMATION || dryRun) ? generateFinanceReelVideo(offer, reelPath) : false;
 
   if (dryRun) {
     console.log("[DRY RUN] Finance Reel generated:", hasReel, reelPath);
@@ -679,7 +689,7 @@ async function run() {
     await sendTelegramPost(selectedDeal, caption);
     console.log("✅ Successfully posted deal to Telegram!");
 
-    const hasReel = generateReelVideo(selectedDeal, reelPath);
+    const hasReel = ENABLE_META_AUTOMATION ? generateReelVideo(selectedDeal, reelPath) : false;
     await sendFacebookPost(selectedDeal, hasReel ? reelPath : null);
     await sendInstagramPost(selectedDeal, hasReel ? reelPath : null);
   } finally {

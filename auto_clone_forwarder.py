@@ -42,6 +42,7 @@ AMAZON_TAG = os.getenv("AMAZON_AFFILIATE_TAG", "dheeraj141105-21")
 EARNKARO_USER_ID = os.getenv("EARNKARO_USER_ID", "1107065")
 FB_PAGE_ID = os.getenv("FACEBOOK_PAGE_ID", "")
 FB_PAGE_TOKEN = os.getenv("FACEBOOK_PAGE_TOKEN", "")
+ENABLE_META_AUTOMATION = os.getenv("ENABLE_META_AUTOMATION", "false").lower() == "true"
 
 seen_message_ids = set()
 
@@ -248,7 +249,7 @@ def post_via_bot_api(tg_text: str, photo_path: str | None, primary_url: str | No
 
 
 def post_to_facebook_page(fb_text: str, photo_path: str | None):
-    if not FB_PAGE_ID or not FB_PAGE_TOKEN:
+    if not ENABLE_META_AUTOMATION or not FB_PAGE_ID or not FB_PAGE_TOKEN:
         return
     try:
         if photo_path and os.path.exists(photo_path):
